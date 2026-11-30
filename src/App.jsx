@@ -338,12 +338,16 @@ export default function App() {
                             <TableRow key={a.id}>
                               <TableCell>
                                 <span className="action__title">
-                                  {a.title}
-                                  {/* Why Turbonomic recommends it: the measurement behind the action. */}
-                                  <Toggletip className="action__why" align="top-start">
-                                    <ToggletipButton label={`Why: ${a.title}`}><Information size={14} /></ToggletipButton>
-                                    <ToggletipContent><p>{a.why}</p></ToggletipContent>
-                                  </Toggletip>
+                                  {a.title.slice(0, a.title.lastIndexOf(' ') + 1)}
+                                  {/* The last word and the info button never wrap apart, so the button can't end up on a line alone.
+                                      It explains why Turbonomic recommends the action: the measurement behind it. */}
+                                  <span className="action__last">
+                                    {a.title.slice(a.title.lastIndexOf(' ') + 1)}
+                                    <Toggletip className="action__why" align="top-start">
+                                      <ToggletipButton label={`Why: ${a.title}`}><Information size={14} /></ToggletipButton>
+                                      <ToggletipContent><p>{a.why}</p></ToggletipContent>
+                                    </Toggletip>
+                                  </span>
                                 </span>
                                 <span className="action__detail">{a.detail}</span>
                               </TableCell>

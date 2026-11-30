@@ -184,6 +184,7 @@ $scene-buffer: 100vh;
 // Carbon wraps the table in a sideways-scrolling box, which clipped the "why" pop-ups; the table never needs to
 // scroll here, so it can show them in full.
 #automation .cds--data-table-content { overflow: visible; }
+.action__last { white-space: nowrap; }
 // The "why" info button sits at the end of the action title.
 .action__why { display: inline-flex; vertical-align: middle; margin-inline-start: $spacing-02; }
 .action__why .cds--toggletip-button svg { fill: theme.$icon-secondary; }
