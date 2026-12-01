@@ -25,6 +25,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: touch dist/.nojekyll
+      # A per-run stamp, so every run (including a manual "Run workflow") makes a new gh-pages commit,
+      # which makes GitHub Pages publish again even when the site files haven't changed.
+      - run: echo "${GITHUB_SHA} run ${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT} $(date -u +%FT%TZ)" > dist/version.txt
       - uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: dist
