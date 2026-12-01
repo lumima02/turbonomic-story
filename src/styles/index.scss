@@ -425,11 +425,24 @@ $arrow-draw: 480ms;
   .scene__table.cds--data-table tbody td:not(:first-child) { width: auto; }
 }
 
+// ---------- Page load: the header, art and progress dots slide and fade in around the first scene's copy ----------
+@keyframes load-down { from { opacity: 0; transform: translateY(-100%); } }
+@keyframes load-rise { from { opacity: 0; transform: translateY($spacing-08); } }
+@keyframes load-left { from { opacity: 0; transform: translate($spacing-07, -50%); } }
+.cds--header { animation: load-down $slow $ease backwards; }
+.scene:first-child .scene__inner > * { animation: load-rise $slow $ease backwards; }
+@for $n from 1 through 6 {
+  .scene:first-child .scene__inner > :nth-child(#{$n}) { animation-delay: #{150 + ($n - 1) * 100}ms; }
+}
+.scene:first-child .scene__footnote { animation: load-rise $slow $ease 750ms backwards; }
+.stage, .scene:first-child .scene__stage-inline { animation: load-rise 900ms $ease 300ms backwards; }
+.progress { animation: load-left $slow $ease 700ms backwards; }
+
 // ---------- Reduced motion: keep every scene readable as a still ----------
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__divider, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip { animation: none !important; }
+  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__divider, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .stage, .scene__stage-inline, .progress, .scene__inner > *, .scene__footnote { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }
