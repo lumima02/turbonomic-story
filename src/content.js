@@ -23,9 +23,9 @@ export const LEGEND = {
 export const SCENES = [
   {
     id: 'banking',
-    eyebrow: 'Application performance',
-    headline: 'Your customers don’t wait. Neither should your apps.',
-    body: 'A slow checkout, a stalled payment, or a frozen app puts revenue and customer trust at risk. Across industries, a high-impact outage costs businesses an average of $1.85 million an hour.¹',
+    eyebrow: 'Any industry, any cloud',
+    headline: 'Every business runs on applications.',
+    body: 'Checkouts, payments, patient records, production lines: when the app behind them slows down, revenue and trust slip with it. A high-impact outage costs businesses an average of $1.85 million an hour.¹',
     footnote: '¹ New Relic 2026 Observability Forecast, September 2026',
     footnoteUrl: 'https://newrelic.com/press-release/20260922',
     stageLabel: 'A balanced cluster of healthy infrastructure blocks floating above a base plate.'
