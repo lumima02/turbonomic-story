@@ -23,11 +23,11 @@ export const LEGEND = {
 export const SCENES = [
   {
     id: 'banking',
-    eyebrow: 'Banking and financial markets',
-    headline: 'Markets don’t wait. Neither do your clients.',
-    body: 'A stalled payment or a lagging trading platform puts revenue and client trust at risk. For financial services firms, a high-impact outage costs an average of $1.8 million an hour.¹',
-    footnote: '¹ New Relic, financial services outage research, January 2026',
-    footnoteUrl: 'https://newrelic.com/press-release/20260120',
+    eyebrow: 'Application performance',
+    headline: 'Your customers don’t wait. Neither should your apps.',
+    body: 'A slow checkout, a stalled payment, or a frozen app puts revenue and customer trust at risk. Across industries, a high-impact outage costs businesses an average of $1.85 million an hour.¹',
+    footnote: '¹ New Relic 2026 Observability Forecast, September 2026',
+    footnoteUrl: 'https://newrelic.com/press-release/20260922',
     stageLabel: 'A balanced cluster of healthy infrastructure blocks floating above a base plate.'
   },
   {
