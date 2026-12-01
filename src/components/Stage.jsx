@@ -396,24 +396,63 @@ export default function Stage({ sceneId, ctx, label, render }) {
 }
 
 // The "before" view wipes in from the left once the blocks have settled, then the slider is free to drag.
+// Dragging never re-renders: a rAF loop eases the split toward the pointer and moves only transforms,
+// so the browser slides already-painted layers instead of repainting the artwork every frame.
+const BEFORE_STATE = stageState('results', { before: true });
 function Compare() {
-  const still = reducedMotion();
-  const [split, setSplit] = React.useState(still ? 50 : 0);
-  const [intro, setIntro] = React.useState(!still);
-  React.useEffect(() => {
-    if (still) return undefined;
-    const a = setTimeout(() => setSplit(50), 500);
-    const b = setTimeout(() => setIntro(false), 1500);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, [still]);
+  const outer = React.useRef(null), inner = React.useRef(null), line = React.useRef(null);
+  const anim = React.useRef({ cur: 0, target: 0, tau: 90, raf: 0, last: 0 });
+  const paint = React.useCallback(v => {
+    const off = 100 - v;
+    if (outer.current) outer.current.style.transform = `translateX(-${off}%)`;
+    if (inner.current) inner.current.style.transform = `translateX(${off}%)`;
+    if (line.current) line.current.style.transform = `translateX(-${off}%)`;
+  }, []);
+  const glide = React.useCallback((target, tau) => {
+    const a = anim.current;
+    a.target = target; a.tau = tau;
+    if (a.raf) return;
+    a.last = performance.now();
+    const step = now => {
+      const dt = Math.min(64, now - a.last); a.last = now;
+      a.cur += (a.target - a.cur) * (1 - Math.exp(-dt / a.tau));
+      if (Math.abs(a.target - a.cur) < 0.05) a.cur = a.target;
+      paint(a.cur);
+      a.raf = a.cur === a.target ? 0 : requestAnimationFrame(step);
+    };
+    a.raf = requestAnimationFrame(step);
+  }, [paint]);
+  React.useLayoutEffect(() => {
+    const a = anim.current;
+    if (reducedMotion()) { a.cur = a.target = 50; paint(50); return undefined; }
+    paint(0);
+    const t = setTimeout(() => glide(50, 260), 500);
+    return () => { clearTimeout(t); cancelAnimationFrame(a.raf); a.raf = 0; };
+  }, [paint, glide]);
+  const onInput = e => {
+    const v = +e.target.value;
+    if (reducedMotion()) { anim.current.cur = v; paint(v); } else glide(v, 70);
+  };
+  // Fine steps keep dragging smooth, so the keyboard gets its own larger steps.
+  const onKeyDown = e => {
+    const keys = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20, Home: -100, End: 100 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    e.target.value = Math.max(0, Math.min(100, anim.current.target + keys[e.key]));
+    onInput(e);
+  };
   return (
-    <div className={'compare' + (intro ? ' is-intro' : '')} style={{ '--split': split + '%' }}>
-      <div className="compare__before" aria-hidden="true">
-        <StageSvg state={stageState('results', { before: true })} label="" />
+    <div className="compare">
+      <div ref={outer} className="compare__before" aria-hidden="true">
+        <div ref={inner} className="compare__before-inner">
+          <StageSvg state={BEFORE_STATE} label="" />
+        </div>
       </div>
-      <input className="compare__range" type="range" min="0" max="100" value={split}
-        aria-label="Compare before and after Turbonomic" onChange={e => { setIntro(false); setSplit(+e.target.value); }} />
-      <div className="compare__divider" aria-hidden="true"><span className="compare__handle" /></div>
+      <input className="compare__range" type="range" min="0" max="100" step="0.1" defaultValue={reducedMotion() ? 50 : 0}
+        aria-label="Compare before and after Turbonomic" onInput={onInput} onChange={onInput} onKeyDown={onKeyDown} />
+      <div ref={line} className="compare__track" aria-hidden="true">
+        <div className="compare__divider"><span className="compare__handle" /></div>
+      </div>
       <span className="compare__tag compare__tag--before">Before · 5 of 9 need action</span>
       <span className="compare__tag compare__tag--after">After · All healthy</span>
     </div>

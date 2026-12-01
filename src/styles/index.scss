@@ -351,22 +351,23 @@ $arrow-draw: 480ms;
 .hotspot .cds--toggletip-content p { max-width: 16rem; }
 
 // Before / after compare
-.compare { position: absolute; inset: 0; --split: 50%; }
+.compare { position: absolute; inset: 0; }
 // Opaque, so the "after" stage underneath can't show through where a "before" block is smaller than its healthy twin.
-.compare__before { position: absolute; inset: 0; background: theme.$background; clip-path: inset(0 calc(100% - var(--split)) 0 0); }
-.compare__divider { position: absolute; top: 8%; bottom: 14%; left: var(--split); width: 2px; margin-left: -1px; background: theme.$background-inverse; pointer-events: none; }
+// The before view and the divider sit in full-width layers slid sideways by transform (set from Stage.jsx), so dragging only re-composites.
+.compare__before, .compare__track { position: absolute; inset: 0; overflow: hidden; transform: translateX(-100%); will-change: transform; pointer-events: none; }
+.compare__before-inner { position: absolute; inset: 0; background: theme.$background; transform: translateX(100%); will-change: transform; }
+.compare__track { overflow: visible; }
+.compare__divider { position: absolute; top: 8%; bottom: 14%; right: 0; width: 2px; margin-right: -1px; background: theme.$background-inverse; }
 .compare__handle { position: absolute; top: 50%; left: 50%; width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem; border-radius: 50%; background: theme.$background-inverse; }
 .compare__handle::before, .compare__handle::after { content: ''; position: absolute; top: 50%; width: 0; height: 0; margin-top: -5px; border: 5px solid transparent; }
 .compare__handle::before { left: 7px; border-right-color: theme.$icon-inverse; }
 .compare__handle::after { right: 7px; border-left-color: theme.$icon-inverse; }
 .compare__range { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
-.compare__range:focus-visible + .compare__divider .compare__handle { outline: 2px solid theme.$focus; outline-offset: 2px; }
+.compare__range:focus-visible + .compare__track .compare__handle { outline: 2px solid theme.$focus; outline-offset: 2px; }
 .compare__tag { position: absolute; bottom: 4%; @include type.type-style('body-compact-01'); color: theme.$text-secondary; pointer-events: none; }
 .compare__tag--before { left: 6%; }
 .compare__tag--after { right: 6%; color: theme.$text-primary; }
-.compare.is-intro .compare__before { transition: clip-path 900ms $ease; }
-.compare.is-intro .compare__divider { transition: left 900ms $ease; }
-.compare__tag, .compare__divider { animation: fade-in $moderate $ease 500ms both; }
+.compare__tag, .compare__track { animation: fade-in $moderate $ease 500ms both; }
 
 // ---------- Progress ----------
 .progress { position: fixed; right: $spacing-05; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: $spacing-03; }
@@ -442,7 +443,7 @@ $arrow-draw: 480ms;
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__divider, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .stage, .scene__stage-inline, .progress, .scene__inner > *, .scene__footnote { animation: none !important; }
+  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .stage, .scene__stage-inline, .progress, .scene__inner > *, .scene__footnote { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }
