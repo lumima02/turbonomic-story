@@ -49,6 +49,7 @@
 $ease: cubic-bezier(0.4, 0.14, 0.3, 1);
 $slow: 700ms;   // duration-slow-02
 $moderate: 400ms; // duration-slow-01
+$fast: 110ms;     // duration-fast-02
 
 html { scroll-behavior: smooth; }
 body { background: theme.$background; color: theme.$text-primary; transition: background-color $moderate $ease, color $moderate $ease; }
@@ -192,7 +193,7 @@ $scene-buffer: 100vh;
 
 // Recommend → Approve → Automate, under the Automation toggle (Carbon's progress indicator, display only).
 .control { margin-top: $spacing-07; }
-.control .cds--progress-step { pointer-events: none; }
+.control .cds--progress-step { pointer-events: none; min-inline-size: 0; }   // three equal steps fit narrow phones
 .control .cds--progress-optional { @include type.type-style('helper-text-01'); position: static; margin-top: $spacing-02; padding-inline-end: $spacing-05; color: theme.$text-secondary; }
 
 // "Works across": the platforms Turbonomic manages, stacked beside the supply chain so the scene grows no taller.
@@ -426,24 +427,43 @@ $arrow-draw: 480ms;
   .scene__table.cds--data-table tbody td:not(:first-child) { width: auto; }
 }
 
-// ---------- Page load: the header, art and progress dots slide and fade in around the first scene's copy ----------
+// ---------- Page load: the header slides down while the title screen rises and fades in ----------
+// Carbon expressive entrance easing: elements arriving on screen decelerate into place.
+$ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 @keyframes load-down { from { opacity: 0; transform: translateY(-100%); } }
-@keyframes load-rise { from { opacity: 0; transform: translateY($spacing-08); } }
-@keyframes load-left { from { opacity: 0; transform: translate($spacing-07, -50%); } }
-.cds--header { animation: load-down $slow $ease backwards; }
-.scene:first-child .scene__inner > * { animation: load-rise $slow $ease backwards; }
-@for $n from 1 through 6 {
-  .scene:first-child .scene__inner > :nth-child(#{$n}) { animation-delay: #{150 + ($n - 1) * 100}ms; }
-}
-.scene:first-child .scene__footnote { animation: load-rise $slow $ease 750ms backwards; }
-.stage, .scene:first-child .scene__stage-inline { animation: load-rise 900ms $ease 300ms backwards; }
-.progress { animation: load-left $slow $ease 700ms backwards; }
+@keyframes load-rise { from { opacity: 0; transform: translateY($spacing-07); } }
+.cds--header { animation: load-down $slow $ease-entrance backwards; }
+.title__mark .title__in { animation: load-rise $slow $ease-entrance 150ms backwards; }
+.title__sub .title__in { animation: load-rise $slow $ease-entrance 400ms backwards; }
+.title__cue { animation: fade-in $slow $ease-entrance 900ms backwards; }
+
+// ---------- Title screen ----------
+// Flush-left on the same grid column as each scene's copy, vertically centered, in Carbon's display type.
+// The wordmark keeps the UI shell's lockup (IBM regular, product name semibold) so it can shrink exactly onto
+// the header's own name; App.jsx moves it as you scroll. Letter spacing is set there to match the header.
+.title__grid { width: 100%; }
+.title__col { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: calc(100vh - 3rem); padding-bottom: $spacing-10; }
+.title__mark { position: relative; z-index: 8001; align-self: flex-start; margin: 0; @include type.type-style('fluid-display-04', true);
+  font-weight: 600; line-height: 1; white-space: nowrap; color: theme.$text-primary; transform-origin: 0 50%; will-change: transform; pointer-events: none; }
+.title__prefix { font-weight: 400; }
+// Small screens: never wider than the column (the lockup is about 7.7 ems wide).
+@include bp.breakpoint-down(md) { .title__mark { font-size: min(3.75rem, calc((100vw - 2.5rem) / 7.9)); } }
+.title__in { display: inline-block; }
+.title__sub { margin-top: $spacing-06; max-width: 40rem; @include type.type-style('fluid-paragraph-01', true); color: theme.$text-secondary; }
+.title__cue { position: absolute; bottom: $spacing-07; left: 0; width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: flex-start;
+  padding: 0; border: 0; background: none; color: theme.$icon-secondary; cursor: pointer; transition: color $fast $ease; }
+.title__cue:hover { color: theme.$icon-primary; }
+.title__cue:focus-visible { outline: 2px solid theme.$focus; outline-offset: -2px; }
+.title__cue svg { overflow: visible; }
+// The progress dots join once the story starts.
+.progress { transition: opacity $moderate $ease, transform $slow $ease, visibility 0s; }
+.progress.is-waiting { opacity: 0; visibility: hidden; transform: translate($spacing-07, -50%); transition: opacity $moderate $ease, transform $slow $ease, visibility 0s $moderate; }
 
 // ---------- Reduced motion: keep every scene readable as a still ----------
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .stage, .scene__stage-inline, .progress, .scene__inner > *, .scene__footnote { animation: none !important; }
+  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }

@@ -10,6 +10,13 @@ export const CASE_STUDIES = {
 // 3D renders: put Blender images in /public/renders and add `render: 'renders/scene-01.png'`
 // to a scene (or to a trade-off option). That scene then shows the image instead of the
 // animated blocks; scenes without a render keep the blocks.
+// Title screen before the story. The wordmark shrinks into the header as you scroll into the first scene.
+export const TITLE = {
+  prefix: 'IBM',
+  name: 'Turbonomic',
+  subtitle: 'The right resources for every application, automatically.'
+};
+
 // Color key shown just above the blocks in The problem, where the colors are introduced. It leaves with that scene.
 export const LEGEND = {
   scenes: ['problem'],

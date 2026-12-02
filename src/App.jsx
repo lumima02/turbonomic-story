@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Header, HeaderName, HeaderGlobalBar, HeaderGlobalAction, SkipToContent, Grid, Column, Button, Tag, Toggletip, ToggletipButton, ToggletipContent,
   ContentSwitcher, Switch, ProgressBar, ProgressIndicator, ProgressStep, Tile, Link, Toggle, ComposedModal, ModalHeader, ModalBody, ModalFooter, TextInput, ToastNotification,
   Table, TableHead, TableRow, TableHeader, TableBody, TableCell, InlineLoading
 } from '@carbon/react';
 import { ArrowRight, Launch, Share, Copy, Information, WarningAltFilled, ErrorFilled, CheckmarkFilled, Reset, Light, Asleep } from '@carbon/icons-react';
-import { SCENES, DEMO_URL, CASE_STUDIES, LEGEND } from './content.js';
+import { SCENES, DEMO_URL, CASE_STUDIES, LEGEND, TITLE } from './content.js';
 import Stage, { blockPosition } from './components/Stage.jsx';
 import SupplyChain from './components/SupplyChain.jsx';
 
@@ -196,6 +196,54 @@ export default function App() {
     glide.current = stop;
     raf = requestAnimationFrame(step);
   };
+  // Title screen: the big wordmark slides and shrinks into the header as you scroll down to the first scene, landing
+  // exactly on the header's own "IBM Turbonomic", which then takes over. It is scroll-linked, so it moves only as
+  // fast as you scroll and reverses when you scroll back up. The progress dots wait until the story starts.
+  const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null);
+  const [onTitle, setOnTitle] = useState(true);
+  useLayoutEffect(() => {
+    const mark = titleRef.current, sub = titleSubRef.current;
+    const name = document.querySelector('.cds--header__name');
+    if (!mark || !name) return undefined;
+    let geo = null, raf = 0;
+    const measure = () => {
+      mark.style.transform = '';
+      // The header text's box (a Range gives the glyphs, not the link's padding) and the title's own box.
+      const range = document.createRange(); range.selectNodeContents(name);
+      const t = range.getBoundingClientRect(), ns = getComputedStyle(name);
+      // The header may still be sliding in on load; measure where it will rest, not where it is mid-slide.
+      const header = name.closest('.cds--header'), slide = header ? new DOMMatrix(getComputedStyle(header).transform).m42 : 0;
+      const fs = parseFloat(getComputedStyle(mark).fontSize), nfs = parseFloat(ns.fontSize);
+      mark.style.letterSpacing = (parseFloat(ns.letterSpacing) || 0) / nfs + 'em';   // same spacing once scaled down
+      const r = mark.getBoundingClientRect();
+      geo = { x: r.left, cy: r.top + window.scrollY + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs,
+        dist: Math.max(200, mark.closest('.title').offsetHeight * 0.9) };   // lands as the first scene arrives
+    };
+    const ease = t => t * t * (3 - 2 * t);
+    const paint = () => {
+      raf = 0; if (!geo) return;
+      const y = window.scrollY, p = Math.min(1, Math.max(0, y / geo.dist)), e = ease(p);
+      const done = p >= 1;
+      // Where the title's center should be on screen, minus where scrolling has naturally put it.
+      const dy = (geo.cy + (geo.tcy - geo.cy) * e) - (geo.cy - y);
+      const dx = (geo.tx - geo.x) * e;
+      mark.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + (geo.scale - 1) * e})`;
+      mark.style.opacity = done ? 0 : 1;
+      name.style.opacity = done ? '' : 0;
+      const fade = String(Math.max(0, 1 - p * 2.2));
+      if (sub) sub.style.opacity = fade;
+      if (cueRef.current) cueRef.current.style.opacity = fade;
+      setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    const remeasure = () => { measure(); paint(); };
+    remeasure();
+    document.fonts?.ready.then(remeasure);
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', remeasure);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', queue); window.removeEventListener('resize', remeasure); name.style.opacity = ''; };
+  }, []);
+
   // Executing an action shows Carbon's inline loading for a moment, then marks it done (and its block rebalances).
   const RUN_MS = 1200;
   const patch = (id, change) => setActions(a => a.map(x => (x.id === id ? { ...x, ...change } : x)));
@@ -250,7 +298,7 @@ export default function App() {
         </HeaderGlobalBar>
       </Header>
 
-      <nav className={'progress progress--' + markerDir} aria-label="Story progress" style={{ '--k': activeIdx }}>
+      <nav className={'progress progress--' + markerDir + (onTitle ? ' is-waiting' : '')} aria-label="Story progress" style={{ '--k': activeIdx }}>
         <span className="progress__marker" aria-hidden="true" />
         {SCENES.map((s, k) => (
           <button key={s.id} type="button" className={'progress__step' + (active === s.id ? ' is-active' : '')}
@@ -259,6 +307,22 @@ export default function App() {
       </nav>
 
       <main id="main" className="story">
+        <section className="title" aria-labelledby="title-h">
+          <Grid className="title__grid">
+            <Column sm={4} md={8} lg={{ start: 2, end: 16 }} className="title__col">
+              <h1 id="title-h" ref={titleRef} className="title__mark">
+                <span className="title__in"><span className="title__prefix">{TITLE.prefix}</span>{'\u00a0'}{TITLE.name}</span>
+              </h1>
+              <p ref={titleSubRef} className="title__sub"><span className="title__in">{TITLE.subtitle}</span></p>
+              <button ref={cueRef} type="button" className="title__cue" aria-label="Start the story" onClick={() => scrollTo(SCENES[0].id)}>
+                <svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true">
+                  <path className="scroll-cue__v" d="M5 5 L14 14 L23 5" />
+                  <path className="scroll-cue__v scroll-cue__v--2" d="M5 16 L14 25 L23 16" />
+                </svg>
+              </button>
+            </Column>
+          </Grid>
+        </section>
         <Grid>
           <Column sm={4} md={8} lg={{ start: 2, end: 8 }} className="story__copy">
             {SCENES.map((s, k) => (
