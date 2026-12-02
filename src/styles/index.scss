@@ -235,8 +235,15 @@ $scene-buffer: 100vh;
 
 // Proof tiles
 .stat { min-height: 11.875rem; display: flex; flex-direction: column; }
-.stat__value { @include stepped-type(type.$fluid-heading-05); margin-bottom: $spacing-05; }
-.stat__value--small { @include stepped-type(type.$fluid-heading-04); font-weight: 300; }
+// Figures styled like ibm.com's statistic items: IBM Plex Mono at 2.625rem on a 3.125rem line, in its blue-to-purple
+// gradient (blue 60 → purple 60 on light themes, blue 50 → purple 50 on dark ones, as ibm.com does for g90/g100).
+.stat__value { align-self: flex-start; margin-bottom: $spacing-05; font-family: 'IBM Plex Mono', 'Menlo', 'Courier New', monospace; font-size: 2.625rem; font-weight: 400;
+  line-height: 3.125rem; letter-spacing: 0; white-space: nowrap;
+  background-image: linear-gradient(90deg, #4589FF, #A56EFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.cds--white .stat__value { background-image: linear-gradient(90deg, #0F62FE, #8A3FFC); }
+.stat { container-type: inline-size; }
+.stat__value { font-size: min(2.625rem, calc(100cqi / (var(--chars, 4) * 0.6 + 0.1))); }   // ibm.com's size; all three shrink together only if the longest figure (Plex Mono is 0.6em a character) would outgrow its tile
+@media (forced-colors: active) { .stat__value { background: none; color: CanvasText; } }
 .stat__label { @include type.type-style('body-compact-01'); color: theme.$text-secondary; }
 .stat__source { @include type.type-style('helper-text-01'); color: theme.$text-helper; margin-top: auto; padding-top: $spacing-05; }
 
@@ -452,13 +459,15 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 .title__mark { position: fixed; top: 0; left: 0; z-index: 8001; margin: 0; font-size: var(--t); font-weight: 600; line-height: 1;
   white-space: nowrap; color: theme.$text-primary; transform-origin: 0 50%; will-change: transform, opacity; pointer-events: none; }
 .title__prefix { font-weight: 400; }
+// Once the wordmark has landed it is the header's visible name; the link underneath keeps working, unseen.
+.cds--header__name.is-covered { color: transparent; }
 .title__in { display: inline-block; }
 .title__sub { margin-top: calc(var(--t) * 0.28); font-size: max(1.25rem, calc(var(--t) * 0.3)); font-weight: 300; line-height: 1.3; letter-spacing: 0;
   text-wrap: balance; color: theme.$link-primary; }
 // The ibm.com blue gradient headline: Carbon blues, left to right, clipped to the text.
-// Night: blue 50 → blue 30. Day: blue 60 → blue 50. Both stay above 3:1 for large text on their background.
+// Same values as ibm.com's blue-dark-to-light text gradient. Night: blue 50 → blue 30. Day: blue 70 → blue 50.
 .title__sub .title__in { background: linear-gradient(90deg, #4589FF, #A6C8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
-body.cds--white .title__sub .title__in { background-image: linear-gradient(90deg, #0F62FE, #4589FF); }
+body.cds--white .title__sub .title__in { background-image: linear-gradient(90deg, #0043CE, #4589FF); }
 @media (forced-colors: active) { .title__sub .title__in { background: none; color: CanvasText; } }
 .title__cue { position: absolute; bottom: $spacing-07; left: 0; width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: flex-start;
   padding: 0; border: 0; background: none; color: theme.$icon-secondary; cursor: pointer; transition: color $fast $ease; }
