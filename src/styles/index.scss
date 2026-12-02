@@ -470,7 +470,9 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 // the header's own name; App.jsx moves it as you scroll. Letter spacing is set there to match the header.
 // The section clips the blocks field at the window's edge (overflow: clip leaves the fixed wordmark alone).
 .title { position: relative; overflow: clip; }
-.title__grid { position: relative; z-index: 1; width: 100%; }
+// No z-index here: it would trap the wordmark (fixed, z-index 8001) in a layer below the header. Coming after the
+// blocks field in the page, the text already paints above it.
+.title__grid { position: relative; width: 100%; }
 .title__eyebrow { margin: 0 0 $spacing-06; @include type.type-style('body-compact-01'); text-transform: uppercase; letter-spacing: 0.1em; color: theme.$text-secondary; }
 // --t is the wordmark size: Carbon display-04's range (42px to 156px), scaled with the window. The subtitle is sized
 // from it, so on laptops it runs about as wide as the wordmark on one line; on phones it wraps into balanced lines.
@@ -494,7 +496,7 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue glint on white, never a white gap
 
 // Blocks field: the open lower right of the title screen, clear of the text, like the art on ibm.com heroes.
-.title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(32rem, 30vw); z-index: 0; pointer-events: none; }
+.title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(32rem, 30vw); pointer-events: none; }
 .title__field { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.85; }
 @include bp.breakpoint-down(md) { .title__field-wrap { display: none; } }
 .tf-plate { fill: theme.$layer-01; stroke: theme.$border-subtle-01; stroke-width: 1; }
