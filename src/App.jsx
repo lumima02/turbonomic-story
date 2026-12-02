@@ -196,12 +196,12 @@ export default function App() {
     glide.current = stop;
     raf = requestAnimationFrame(step);
   };
-  // Title screen: the big wordmark glides and shrinks into the header as you scroll down to the first scene, and
-  // locks into place exactly where the header's "IBM Turbonomic" sits. It then stays there as the visible name (the
-  // header's own link stays underneath, invisible but clickable), so there is no swap or fade at the end. The
-  // wordmark is fixed (a spacer holds its place) and its path depends only on scroll progress: its center travels a
-  // straight line into the header (it shrinks around its center, so it doesn't drift sideways), setting off at
-  // about the speed of the scroll and slowing as it settles; its size shrinks by the same ratio for every bit of scroll.
+  // Title screen: the big wordmark glides and shrinks into the header's top-left corner as you scroll down to the
+  // first scene, and locks into place exactly over the header's own "IBM Turbonomic". At that moment the header's name
+  // takes over (same place, same size, so the handover can't be seen) and stays shown from then on. The wordmark is
+  // fixed (a spacer holds its place) and its path depends only on scroll progress: its left edge travels a straight
+  // line to the header name's left edge, setting off at about the speed of the scroll and slowing as it settles; its
+  // size shrinks by the same ratio for every bit of scroll.
   const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
   useLayoutEffect(() => {
@@ -210,7 +210,6 @@ export default function App() {
     if (!mark || !name || !spacer) return undefined;
     const settle = t => 1 - (1 - t) * (1 - t);   // ease-out: sets off with the scroll, glides to a stop
     const clamp01 = v => Math.min(1, Math.max(0, v));
-    name.classList.add('is-covered');
     let geo = null, raf = 0;
     const measure = () => {
       // The spacer is where the wordmark sits at the top of the page; the header text is where it ends up.
@@ -223,15 +222,17 @@ export default function App() {
       mark.style.letterSpacing = (parseFloat(ns.letterSpacing) || 0) / nfs + 'em';   // same spacing once scaled down
       mark.style.left = r.left + 'px';
       mark.style.top = top + 'px';
-      const half = mark.offsetWidth / 2;   // unscaled; the wordmark shrinks around its center
       const subTop = sub ? sub.getBoundingClientRect().top + window.scrollY : Infinity;
-      geo = { cx: r.left + half, cy: top + r.height / 2, tcx: t.left + t.width / 2, tcy: t.top - slide + t.height / 2, scale: nfs / fs, subTop, halfH: r.height / 2,
+      geo = { x: r.left, cy: top + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs, subTop, halfH: r.height / 2,
         dist: Math.max(240, mark.closest('.title').offsetHeight) };
     };
     const paint = () => {
       raf = 0; if (!geo) return;
       const p = clamp01(window.scrollY / geo.dist), w = settle(p);
-      mark.style.transform = `translate(${(geo.tcx - geo.cx) * w}px, ${(geo.tcy - geo.cy) * w}px) scale(${Math.pow(geo.scale, w)})`;
+      mark.style.transform = `translate(${(geo.tx - geo.x) * w}px, ${(geo.tcy - geo.cy) * w}px) scale(${Math.pow(geo.scale, w)})`;
+      const landed = p >= 1;
+      mark.style.opacity = landed ? '0' : '';
+      name.classList.toggle('is-covered', !landed);
       // The subtitle fades as you scroll, and faster still if it comes within 32px of the wordmark, so they never touch.
       const s = Math.pow(geo.scale, w), markBottom = geo.cy + (geo.tcy - geo.cy) * w + geo.halfH * s;
       const fade = String(Math.min(clamp01(1 - p * 4), clamp01((geo.subTop - window.scrollY - markBottom) / 32)));
