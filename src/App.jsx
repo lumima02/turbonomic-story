@@ -743,10 +743,13 @@ function CountUp({ value, delay = 0, duration = 1400 }) {
     const el = ref.current; if (!el || !num) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = value; return; }
     if (!go) { el.textContent = fmt(0); return; }
+    // Ease out, but no harder than lets the last step (second-to-last figure → final) take ~120ms: a strong ease on a
+    // small number like 20 would otherwise hold 19 for half the count. Small counts end up nearly linear.
+    const steps = target * 10 ** decimals, p = Math.min(4, Math.max(1, Math.log(1 / steps) / Math.log(120 / duration)));
     let raf, t0 = null;
     const tick = t => {
       if (t0 === null) t0 = t;
-      const u = Math.min(1, Math.max(0, (t - t0 - delay) / duration)), e = 1 - Math.pow(1 - u, 4);
+      const u = Math.min(1, Math.max(0, (t - t0 - delay) / duration)), e = 1 - Math.pow(1 - u, p);
       el.textContent = u >= 1 ? value : fmt(Math.floor(target * e * 10 ** decimals) / 10 ** decimals);
       if (u < 1) raf = requestAnimationFrame(tick);
     };
