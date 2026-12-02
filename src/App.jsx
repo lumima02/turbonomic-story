@@ -171,80 +171,75 @@ export default function App() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', place); };
   }, [active, wide, option]);   // the trade-off options stack the blocks to different heights
 
-  // Jumps to a scene glide rather than snap: an eased scroll whose length grows with the distance (about 1s for
-  // the next scene, up to 2.4s across the whole story). The ease in-out gives a bell-shaped speed: it ramps up,
-  // peaks midway and slows into place. A jump you asked for (a dot, "See how it works") hands control back the moment
-  // you wheel, touch or press a key. A scene change (below) is "locked": your scrolling can't fight it mid-flight.
+  // Jumps to a scene (a progress dot, "See how it works") glide rather than snap: an eased scroll whose length grows
+  // with the distance (about 1s for the next scene, up to 2.4s across the whole story). Any wheel, touch or key input
+  // hands control back at once.
   const glide = useRef(null);
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const glideTo = (target, { locked = false, onDone } = {}) => {
-    const root = document.documentElement;
+  // A scene's resting scroll position from layout alone, so the eased transition's offset (below) can't skew it.
+  const docTop = el => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+  const sceneTop = el => docTop(el) - parseFloat(getComputedStyle(el).scrollMarginTop || 0);
+  const scrollTo = id => {
+    const el = refs.current[id]; if (!el) return;
+    const root = document.documentElement, target = sceneTop(el);
     glide.current?.();
-    if (reduced()) { window.scrollTo(0, target); onDone?.(); return; }
+    if (reduced()) { window.scrollTo(0, target); return; }
     const from = window.scrollY, dist = target - from;
     const dur = Math.min(2400, 900 + Math.abs(dist) / window.innerHeight * 180);
-    const ease = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);   // ease in-out: ramp up, glide, settle
-    const block = e => e.preventDefault();
-    const blockKeys = e => { if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) e.preventDefault(); };
-    const inputs = locked ? [['wheel', block], ['touchmove', block], ['keydown', blockKeys]] : [['wheel', null], ['touchstart', null], ['keydown', null]];
+    const ease = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);   // ease in-out, gentle start and landing
     let raf, t0;
-    const stop = () => {
-      cancelAnimationFrame(raf); root.style.scrollBehavior = '';
-      inputs.forEach(([e, fn]) => window.removeEventListener(e, fn || stop));
-      if (glide.current === stop) glide.current = null;
-    };
+    const stop = () => { cancelAnimationFrame(raf); root.style.scrollBehavior = '';
+      ['wheel', 'touchstart', 'keydown'].forEach(e => window.removeEventListener(e, stop)); glide.current = null; };
     const step = now => {
       t0 ??= now; const t = Math.min(1, (now - t0) / dur);
       window.scrollTo(0, from + dist * ease(t));
-      if (t < 1) raf = requestAnimationFrame(step); else { stop(); onDone?.(); }
+      if (t < 1) raf = requestAnimationFrame(step); else stop();
     };
     root.style.scrollBehavior = 'auto';   // the page's CSS smooth scrolling would fight the per-frame steps
-    inputs.forEach(([e, fn]) => window.addEventListener(e, fn || stop, { passive: !locked }));
+    ['wheel', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, stop, { passive: true }));
     glide.current = stop;
     raf = requestAnimationFrame(step);
   };
-  const sceneTop = el => el.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(el).scrollMarginTop || 0);
-  const scrollTo = id => { const el = refs.current[id]; if (el) glideTo(sceneTop(el)); };
 
-  // Scene changes (wide screens, where each scene holds in place for a buffer of scrolling): scrolling within a
-  // scene's buffer is untouched. Once you scroll past it into the gap between two scenes, the page takes over and
-  // glides the rest of the way to the next scene (or back to the previous one) with the same bell-shaped ease,
-  // so scenes never lurch past. A trackpad's leftover momentum is soaked up until it stops, so one flick moves
-  // one scene. The title screen keeps its own scroll-linked landing.
+  // Scene changes you scroll through (wide screens, where each scene holds in place for a buffer of scrolling).
+  // Within a buffer nothing changes. In the gap between two scenes the copy follows your scroll on an eased curve
+  // instead of one-for-one: it eases off from rest, moves fastest mid-way, and slows into the next scene's rest,
+  // a bell-shaped speed that you drive. Stop scrolling and it stops; scroll back and it runs backwards. It works by
+  // nudging the copy column: at a fraction u of the way through the gap, plain scrolling has moved the copy u of the
+  // distance; the nudge makes it ease(u) instead, and it is zero at both ends, so every resting point is unchanged.
   useEffect(() => {
-    if (!wide) return undefined;
-    let lastY = window.scrollY, busy = false, quietTimer = 0, raf = 0;
-    const absorb = e => {           // after a scene change, swallow wheel input until it pauses for 220ms
-      e.preventDefault();
-      clearTimeout(quietTimer);
-      quietTimer = setTimeout(release, 220);
-    };
-    const release = () => { busy = false; window.removeEventListener('wheel', absorb); lastY = window.scrollY; };
-    const check = () => {
-      raf = 0;
-      const y = window.scrollY, dir = Math.sign(y - lastY);
-      lastY = y;
-      if (busy || glide.current || !dir || reduced()) return;
+    const column = document.querySelector('.story__copy');
+    if (!wide || !column) return undefined;
+    const ease = u => (1 - Math.cos(Math.PI * u)) / 2;   // sine in-out: speed rises and falls like a bell
+    let gaps = [], raf = 0;
+    const measure = () => {
       const vh = window.innerHeight;
+      gaps = [];
       for (let k = 0; k < SCENES.length - 1; k++) {
         const a = refs.current[SCENES[k].id], b = refs.current[SCENES[k + 1].id];
         if (!a || !b) continue;
-        // a's buffer ends once its bottom reaches the bottom of the window; b's starts once its top meets the header.
-        const restEnd = a.getBoundingClientRect().top + y + a.offsetHeight - vh, restStart = sceneTop(b);
-        if (y > restEnd + 2 && y < restStart - 2) {
-          busy = true;
-          window.addEventListener('wheel', absorb, { passive: false });
-          glideTo(dir > 0 ? restStart : restEnd, { locked: true,
-            onDone: () => { clearTimeout(quietTimer); quietTimer = setTimeout(release, 220); } });
-          return;
-        }
+        // a's buffer ends once its bottom reaches the bottom of the window; b's rest starts once its top meets the header.
+        const from = docTop(a) + a.offsetHeight - vh, to = sceneTop(b);
+        if (to - from > 4) gaps.push([from, to]);
       }
     };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const paint = () => {
+      raf = 0;
+      const y = window.scrollY, gap = !reduced() && gaps.find(([from, to]) => y > from && y < to);
+      if (!gap) { column.style.transform = ''; return; }
+      const [from, to] = gap, L = to - from, u = (y - from) / L;
+      column.style.transform = `translate3d(0, ${((u - ease(u)) * L).toFixed(2)}px, 0)`;
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    const refresh = () => { measure(); paint(); };
+    refresh();
+    const ro = new ResizeObserver(refresh);
+    Object.values(refs.current).forEach(el => el && ro.observe(el));
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', refresh);
     return () => {
-      cancelAnimationFrame(raf); clearTimeout(quietTimer);
-      window.removeEventListener('scroll', onScroll); window.removeEventListener('wheel', absorb);
+      cancelAnimationFrame(raf); ro.disconnect(); column.style.transform = '';
+      window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
     };
   }, [wide]);
 
