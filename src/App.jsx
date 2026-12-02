@@ -622,7 +622,7 @@ export default function App() {
                       <CountUpGroup className="scene__stats" style={{ '--chars': Math.max(...s.stats.map(st => st.value.length)) }}>
                         {s.stats.map((st, n) => (
                           <Tile key={n} className="stat">
-                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}><CountUp value={st.value} delay={n * 150} /></p>
+                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}><CountUp value={st.value} delay={n * 150} duration={1400 + n * 850} /></p>
                             <p className="stat__label">{st.label}</p>
                             <p className="stat__source">{st.source}</p>
                           </Tile>
@@ -710,7 +710,8 @@ export default function App() {
 
 // What the block colors mean, above the stage. Each swatch is a tiny block drawn with the same face colors.
 // Scene 6's figures count up from zero once the stats are fully on screen, and reset once they leave, so they play
-// again on the next visit. The group tells its counters when to start; each eases out over 1.4s, staggered.
+// again on the next visit. The group tells its counters when to start; they start close together
+// (0.15s apart) but run longer in turn, so they finish a second apart, left to right.
 // Screen readers get only the final figure; with reduced motion the final figure shows straight away.
 const CountStart = React.createContext(false);
 function CountUpGroup({ children, ...props }) {
@@ -732,7 +733,7 @@ function CountUpGroup({ children, ...props }) {
   return <div ref={ref} {...props}><CountStart.Provider value={go}>{children}</CountStart.Provider></div>;
 }
 
-function CountUp({ value, delay = 0 }) {
+function CountUp({ value, delay = 0, duration = 1400 }) {
   const go = React.useContext(CountStart);
   const [, pre, num, post] = value.match(/^(\D*)([\d,.]+)(.*)$/) || [];
   const target = num ? parseFloat(num.replace(/,/g, '')) : 0, decimals = num?.includes('.') ? num.split('.')[1].length : 0;
@@ -745,8 +746,8 @@ function CountUp({ value, delay = 0 }) {
     let raf, t0 = null;
     const tick = t => {
       if (t0 === null) t0 = t;
-      const u = Math.min(1, Math.max(0, (t - t0 - delay) / 1400)), e = 1 - Math.pow(1 - u, 4);
-      el.textContent = u >= 1 ? value : fmt(Math.round(target * e * 10 ** decimals) / 10 ** decimals);
+      const u = Math.min(1, Math.max(0, (t - t0 - delay) / duration)), e = 1 - Math.pow(1 - u, 4);
+      el.textContent = u >= 1 ? value : fmt(Math.floor(target * e * 10 ** decimals) / 10 ** decimals);
       if (u < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
