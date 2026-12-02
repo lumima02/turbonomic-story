@@ -199,15 +199,16 @@ export default function App() {
   // Title screen: the big wordmark glides and shrinks into the header as you scroll down to the first scene, and
   // locks into place exactly where the header's "IBM Turbonomic" sits. It then stays there as the visible name (the
   // header's own link stays underneath, invisible but clickable), so there is no swap or fade at the end. The
-  // wordmark is fixed (a spacer holds its place) and its path depends only on scroll progress: it starts by riding
-  // up with the page, then curves into the header; its size shrinks by the same ratio for every bit of scroll.
+  // wordmark is fixed (a spacer holds its place) and its path depends only on scroll progress: its center travels a
+  // straight line into the header (it shrinks around its center, so it doesn't drift sideways), setting off at
+  // about the speed of the scroll and slowing as it settles; its size shrinks by the same ratio for every bit of scroll.
   const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
   useLayoutEffect(() => {
     const mark = titleRef.current, sub = titleSubRef.current, cue = cueRef.current, spacer = spacerRef.current;
     const name = document.querySelector('.cds--header__name');
     if (!mark || !name || !spacer) return undefined;
-    const smooth = t => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases out of rest and into place
+    const settle = t => 1 - (1 - t) * (1 - t);   // ease-out: sets off with the scroll, glides to a stop
     const clamp01 = v => Math.min(1, Math.max(0, v));
     name.classList.add('is-covered');
     let geo = null, raf = 0;
@@ -222,16 +223,18 @@ export default function App() {
       mark.style.letterSpacing = (parseFloat(ns.letterSpacing) || 0) / nfs + 'em';   // same spacing once scaled down
       mark.style.left = r.left + 'px';
       mark.style.top = top + 'px';
-      geo = { x: r.left, cy: top + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs,
+      const half = mark.offsetWidth / 2;   // unscaled; the wordmark shrinks around its center
+      const subTop = sub ? sub.getBoundingClientRect().top + window.scrollY : Infinity;
+      geo = { cx: r.left + half, cy: top + r.height / 2, tcx: t.left + t.width / 2, tcy: t.top - slide + t.height / 2, scale: nfs / fs, subTop, halfH: r.height / 2,
         dist: Math.max(240, mark.closest('.title').offsetHeight) };
     };
     const paint = () => {
       raf = 0; if (!geo) return;
-      const p = clamp01(window.scrollY / geo.dist), w = smooth(p);
-      const ride = geo.cy - p * geo.dist;                       // where plain scrolling would carry it
-      const cy = ride + (geo.tcy - ride) * w;
-      mark.style.transform = `translate(${(geo.tx - geo.x) * w}px, ${cy - geo.cy}px) scale(${Math.pow(geo.scale, w)})`;
-      const fade = String(clamp01(1 - p * 2.2));
+      const p = clamp01(window.scrollY / geo.dist), w = settle(p);
+      mark.style.transform = `translate(${(geo.tcx - geo.cx) * w}px, ${(geo.tcy - geo.cy) * w}px) scale(${Math.pow(geo.scale, w)})`;
+      // The subtitle fades as you scroll, and faster still if it comes within 32px of the wordmark, so they never touch.
+      const s = Math.pow(geo.scale, w), markBottom = geo.cy + (geo.tcy - geo.cy) * w + geo.halfH * s;
+      const fade = String(Math.min(clamp01(1 - p * 4), clamp01((geo.subTop - window.scrollY - markBottom) / 32)));
       if (sub) sub.style.opacity = fade;
       if (cue) cue.style.opacity = fade;
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
@@ -244,10 +247,16 @@ export default function App() {
     header?.addEventListener('animationend', refresh);   // re-measure once the header has finished sliding in
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', refresh);
+    // A reload keeps your place (Safari restores the scroll position after the page has started), and Back can
+    // restore the whole page from memory; neither reliably sends a scroll event, so check the position again then.
+    window.addEventListener('load', refresh);
+    window.addEventListener('pageshow', refresh);
+    const late = [setTimeout(refresh, 250), setTimeout(refresh, 1000)];
     return () => {
-      cancelAnimationFrame(raf); name.classList.remove('is-covered');
+      cancelAnimationFrame(raf); name.classList.remove('is-covered'); late.forEach(clearTimeout);
       header?.removeEventListener('animationend', refresh);
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
+      window.removeEventListener('load', refresh); window.removeEventListener('pageshow', refresh);
     };
   }, []);
 
