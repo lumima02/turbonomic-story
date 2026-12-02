@@ -135,9 +135,9 @@ export const SCENES = [
       },
       {
         name: 'Metzler',
-        before: 'Before · 10% more VMs, 3 congested',
-        after: 'After · Same hosts, all healthy',
-        stageLabel: 'Metzler, illustrated: 10% more virtual machines arrive on the same hosts; congestion clears and every block runs healthy, with no new hardware.'
+        before: 'Before · 10% more VMs, 3 congested, 2 idle',
+        after: 'After · Same 9 hosts, all healthy',
+        stageLabel: 'Metzler, illustrated: after 10% more virtual machines arrive, three of the nine hosts are congested while two sit oversized; rebalanced, the same nine hosts all run healthy, with no new hardware.'
       }
     ],
     footnoteNearContent: true,   // sits just under the case study links instead of at the foot of the screen

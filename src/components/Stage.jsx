@@ -100,11 +100,9 @@ export function stageState(sceneId, ctx = {}) {
       // Illustrations of each customer's published result (see content.js), on the usual 3 × 3 plate.
       const ok = { c: 'teal', s: 1, o: 1 }, big = { c: 'yellow', s: YELLOW_S, o: 1 }, hot = { c: 'red', s: RED_S, o: 1 };
       if (ctx.customer === 'Metzler') {
-        // 10% VM growth: one new block stacked on the front corner (cell 8, where nothing hides it). Before, the new
-        // load congests it and the hosts beside it; after, the same nine hosts carry it, all healthy.
-        st.layers[0] = ctx.before ? [ok, ok, ok, ok, ok, hot, ok, hot, ok] : all('teal');
-        st.layers[1] = Array.from({ length: 9 }, (_, k) => (k === 8 ? (ctx.before ? hot : ok) : hidden));
-        st.lift[1] = (H + 4) / G;   // seated on the block below (one block height up, plus a hairline gap)
+        // 10% VM growth on the same nine hosts. Before, the new load piles onto some hosts (congested) while others
+        // sit oversized; after, Turbonomic spreads it so all nine run healthy, with no new hardware.
+        st.layers[0] = ctx.before ? [ok, hot, big, ok, hot, ok, big, hot, ok] : all('teal');
       } else {
         // 20% smaller footprint: nine hosts, five oversized, consolidate to seven healthy ones (the left and right
         // corners, cells 2 and 6, are retired).
