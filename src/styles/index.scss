@@ -449,7 +449,12 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 // Small screens: never wider than the column (the lockup is about 7.7 ems wide).
 @include bp.breakpoint-down(md) { .title__mark { font-size: min(3.75rem, calc((100vw - 2.5rem) / 7.9)); } }
 .title__in { display: inline-block; }
-.title__sub { margin-top: $spacing-06; max-width: 40rem; @include type.type-style('fluid-paragraph-01', true); color: theme.$text-secondary; }
+.title__sub { margin-top: $spacing-06; max-width: 40rem; @include type.type-style('fluid-paragraph-01', true); color: theme.$link-primary; }
+// The ibm.com blue gradient headline: Carbon blues, left to right, clipped to the text.
+// Night: blue 50 → blue 30. Day: blue 60 → blue 50. Both stay above 3:1 for large text on their background.
+.title__sub .title__in { background: linear-gradient(90deg, #4589FF, #A6C8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.cds--white .title__sub .title__in { background-image: linear-gradient(90deg, #0F62FE, #4589FF); }
+@media (forced-colors: active) { .title__sub .title__in { background: none; color: CanvasText; } }
 .title__cue { position: absolute; bottom: $spacing-07; left: 0; width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: flex-start;
   padding: 0; border: 0; background: none; color: theme.$icon-secondary; cursor: pointer; transition: color $fast $ease; }
 .title__cue:hover { color: theme.$icon-primary; }
