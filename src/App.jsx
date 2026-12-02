@@ -210,7 +210,10 @@ export default function App() {
   useEffect(() => {
     const column = document.querySelector('.story__copy');
     if (!wide || !column) return undefined;
-    const ease = u => (1 - Math.cos(Math.PI * u)) / 2;   // sine in-out: speed rises and falls like a bell
+    // Ease in-out of power CURVE: speed rises and falls like a bell, peaking at CURVE times plain scrolling mid-way.
+    // Higher is stronger (slower near the scenes, faster between them); 3 is cubic.
+    const CURVE = 3;
+    const ease = u => (u < 0.5 ? Math.pow(2 * u, CURVE) / 2 : 1 - Math.pow(2 - 2 * u, CURVE) / 2);
     let gaps = [], raf = 0;
     const measure = () => {
       const vh = window.innerHeight;
