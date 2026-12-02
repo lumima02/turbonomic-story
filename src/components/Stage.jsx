@@ -96,8 +96,22 @@ export function stageState(sceneId, ctx = {}) {
       st.layers[0] = base;
       break;
     }
-    case 'results':
-      st.layers[0] = ctx.before ? IMBALANCED : all('teal'); break;
+    case 'results': {
+      // Illustrations of each customer's published result (see content.js), on the usual 3 × 3 plate.
+      const ok = { c: 'teal', s: 1, o: 1 }, big = { c: 'yellow', s: YELLOW_S, o: 1 }, hot = { c: 'red', s: RED_S, o: 1 };
+      if (ctx.customer === 'Metzler') {
+        // 10% VM growth: one new block stacked on the front corner (cell 8, where nothing hides it). Before, the new
+        // load congests it and the hosts beside it; after, the same nine hosts carry it, all healthy.
+        st.layers[0] = ctx.before ? [ok, ok, ok, ok, ok, hot, ok, hot, ok] : all('teal');
+        st.layers[1] = Array.from({ length: 9 }, (_, k) => (k === 8 ? (ctx.before ? hot : ok) : hidden));
+        st.lift[1] = (H + 4) / G;   // seated on the block below (one block height up, plus a hairline gap)
+      } else {
+        // 20% smaller footprint: nine hosts, five oversized, consolidate to seven healthy ones (the left and right
+        // corners, cells 2 and 6, are retired).
+        st.layers[0] = ctx.before ? [big, ok, big, ok, big, ok, big, ok, big] : all('teal').map((b, k) => (k === 2 || k === 6 ? hidden : b));
+      }
+      break;
+    }
     default: break;
   }
   return st;
@@ -393,7 +407,7 @@ export default function Stage({ sceneId, ctx, label, render }) {
   return (
     <div className="stage__scene">
       <StageSvg state={stageState(sceneId, { ...ctx, before: false })} label={label} />
-      {sceneId === 'results' && <Compare />}
+      {sceneId === 'results' && <Compare customer={ctx.customer} />}
     </div>
   );
 }
@@ -401,8 +415,10 @@ export default function Stage({ sceneId, ctx, label, render }) {
 // The "before" view wipes in from the left once the blocks have settled, then the slider is free to drag.
 // Dragging never re-renders: a rAF loop eases the split toward the pointer and moves only transforms,
 // so the browser slides already-painted layers instead of repainting the artwork every frame.
-const BEFORE_STATE = stageState('results', { before: true });
-function Compare() {
+const RESULTS = SCENES.find(s => s.id === 'results');
+function Compare({ customer }) {
+  const who = RESULTS.customers.find(c => c.name === customer) || RESULTS.customers[0];
+  const beforeState = React.useMemo(() => stageState('results', { before: true, customer: who.name }), [who.name]);
   const outer = React.useRef(null), inner = React.useRef(null), line = React.useRef(null);
   const anim = React.useRef({ cur: 0, target: 0, tau: 90, raf: 0, last: 0 });
   const paint = React.useCallback(v => {
@@ -448,7 +464,7 @@ function Compare() {
     <div className="compare">
       <div ref={outer} className="compare__before" aria-hidden="true">
         <div ref={inner} className="compare__before-inner">
-          <StageSvg state={BEFORE_STATE} label="" />
+          <StageSvg state={beforeState} label="" />
         </div>
       </div>
       <input className="compare__range" type="range" min="0" max="100" step="0.1" defaultValue={reducedMotion() ? 50 : 0}
@@ -456,8 +472,9 @@ function Compare() {
       <div ref={line} className="compare__track" aria-hidden="true">
         <div className="compare__divider"><span className="compare__handle" /></div>
       </div>
-      <span className="compare__tag compare__tag--before">Before · 5 of 9 need action</span>
-      <span className="compare__tag compare__tag--after">After · All healthy</span>
+      <span className="compare__note">Illustration of {who.name}’s published result</span>
+      <span className="compare__tag compare__tag--before">{who.before}</span>
+      <span className="compare__tag compare__tag--after">{who.after}</span>
     </div>
   );
 }

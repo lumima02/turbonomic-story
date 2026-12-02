@@ -149,6 +149,8 @@ $scene-buffer: 100vh;
 .scene__table { margin-top: $spacing-07; }
 .scene__controls { margin-top: $spacing-06; display: flex; align-items: flex-end; justify-content: space-between; gap: $spacing-05; }
 .scene__stats { margin-top: $spacing-07; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: $spacing-05; }
+.scene__customer { margin-top: $spacing-07; display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-05 $spacing-07; }
+.scene__customer .scene__switcher { margin-top: 0; width: 16rem; flex: none; }
 .scene__links { margin-top: $spacing-06; display: flex; flex-wrap: wrap; gap: $spacing-03 $spacing-07; }
 
 // Scene build-in: each piece of copy rises into place in sequence as the scene arrives.
@@ -254,6 +256,9 @@ $scene-buffer: 100vh;
   background-image: linear-gradient(90deg, #4589FF, #A56EFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
 body.cds--white .stat__value { background-image: linear-gradient(90deg, #0F62FE, #8A3FFC); }
 .stat { container-type: inline-size; }
+// Figures from the customer not picked in the switcher step back.
+.stat { transition: opacity $moderate $ease; }
+.stat.is-dimmed { opacity: 0.45; }
 .stat__value { font-size: min(2.625rem, calc(100cqi / (var(--chars, 4) * 0.6 + 0.1))); }   // ibm.com's size; all three shrink together only if the longest figure (Plex Mono is 0.6em a character) would outgrow its tile
 @media (forced-colors: active) { .stat__value { background: none; color: CanvasText; } }
 // Holds the final figure's width while counting (Plex Mono digits are all one width), so nothing shifts.
@@ -388,6 +393,7 @@ $arrow-draw: 480ms;
 .compare__range:focus-visible + .compare__track .compare__handle { outline: 2px solid theme.$focus; outline-offset: 2px; }
 .compare__tag { position: absolute; bottom: 4%; @include type.type-style('body-compact-01'); color: theme.$text-secondary; pointer-events: none; }
 .compare__tag--before { left: 6%; }
+.compare__note { position: absolute; top: 4%; left: 6%; @include type.type-style('helper-text-01'); color: theme.$text-helper; pointer-events: none; animation: fade-in $moderate $ease 500ms both; }
 .compare__tag--after { right: 6%; color: theme.$text-primary; }
 .compare__tag, .compare__track { animation: fade-in $moderate $ease 500ms both; }
 
@@ -530,7 +536,7 @@ body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue g
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
+  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }

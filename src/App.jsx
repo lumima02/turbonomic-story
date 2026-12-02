@@ -49,6 +49,11 @@ export default function App() {
     try { localStorage.setItem('theme', day ? 'day' : 'night'); } catch { /* storage unavailable */ }
   }, [day]);
   const [option, setOption] = useState('safe');
+  // Results: the customer whose result the stage illustrates, and a count per customer of how many times it has been
+  // picked, so picking one replays only its own figures' count-up.
+  const [customer, setCustomer] = useState(byId('results').customers[0].name);
+  const [replays, setReplays] = useState({});
+  const pickCustomer = name => { setCustomer(name); setReplays(r => ({ ...r, [name]: (r[name] || 0) + 1 })); };
   const [actions, setActions] = useState(byId('automation').actions);
   const [automate, setAutomate] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -126,7 +131,7 @@ export default function App() {
   // The reset button is live once anything has changed from the starting state.
   const automationTouched = automate || actions.some((a, n) => a.done !== byId('automation').actions[n].done || a.running);
 
-  const ctx = { option, actions };
+  const ctx = { option, actions, customer };
   // On wide screens the quote sits just under the blocks in Automation, centered on them. The blocks' drawn
   // extent depends on the stage's zoom and the window, so it's measured, and followed each frame while the stage
   // settles into place (about a second) so the quote arrives with it.
@@ -440,7 +445,7 @@ export default function App() {
 
   const stageFor = (id, withHotspots) => {
     const s = byId(id);
-    const src = id === 'trade-off' ? s.options.find(o => o.name === option) : s;
+    const src = id === 'trade-off' ? s.options.find(o => o.name === option) : id === 'results' ? s.customers.find(c => c.name === customer) : s;
     return (
       <div className="stage__canvas">
         <Stage sceneId={id} ctx={ctx} label={src.stageLabel} render={src.render} />
@@ -621,17 +626,20 @@ export default function App() {
                     <>
                       <CountUpGroup className="scene__stats" style={{ '--chars': Math.max(...s.stats.map(st => st.value.length)) }}>
                         {s.stats.map((st, n) => (
-                          <Tile key={n} className="stat">
-                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}><CountUp value={st.value} delay={n * 150} duration={1400 + n * 850} /></p>
+                          <Tile key={n} className={'stat' + (st.source === customer ? '' : ' is-dimmed')}>
+                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}><CountUp value={st.value} delay={n * 150} duration={1400 + n * 850} replay={replays[st.source] || 0} /></p>
                             <p className="stat__label">{st.label}</p>
                             <p className="stat__source">{st.source}</p>
                           </Tile>
                         ))}
                       </CountUpGroup>
-                      <div className="scene__links">
-                        {Object.entries(CASE_STUDIES).map(([name, url]) => (
-                          <Link key={name} href={url} target="_blank" rel="noopener noreferrer" renderIcon={ArrowRight}>Read the {name} case study</Link>
-                        ))}
+                      {/* One row: pick a customer, and the link beside it follows. */}
+                      <div className="scene__customer">
+                        <ContentSwitcher className="scene__switcher scene__switcher--customer" size="md" selectedIndex={s.customers.findIndex(c => c.name === customer)}
+                          onChange={({ name }) => pickCustomer(name)}>
+                          {s.customers.map(c => <Switch key={c.name} name={c.name} text={c.name} />)}
+                        </ContentSwitcher>
+                        <Link href={CASE_STUDIES[customer]} target="_blank" rel="noopener noreferrer" renderIcon={ArrowRight}>Read the {customer} case study</Link>
                       </div>
                     </>
                   )}
@@ -733,7 +741,7 @@ function CountUpGroup({ children, ...props }) {
   return <div ref={ref} {...props}><CountStart.Provider value={go}>{children}</CountStart.Provider></div>;
 }
 
-function CountUp({ value, delay = 0, duration = 1400 }) {
+function CountUp({ value, delay = 0, duration = 1400, replay = 0 }) {
   const go = React.useContext(CountStart);
   const [, pre, num, post] = value.match(/^(\D*)([\d,.]+)(.*)$/) || [];
   const target = num ? parseFloat(num.replace(/,/g, '')) : 0, decimals = num?.includes('.') ? num.split('.')[1].length : 0;
@@ -755,7 +763,7 @@ function CountUp({ value, delay = 0, duration = 1400 }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [go]);
+  }, [go, replay]);   // replay: its customer was just picked in the switcher
   return (
     <>
       <span ref={ref} className="stat__count" aria-hidden="true" style={{ minWidth: `${value.length}ch` }}>{num ? fmt(0) : value}</span>
