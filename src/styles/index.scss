@@ -98,6 +98,9 @@ $scene-buffer: 100vh;
 .scene:last-child { min-height: calc(100vh - 3rem); }
 // Copy taller than the screen can't pin without hiding its top, so it scrolls normally; its length is the weight.
 .scene[data-tall='true'] { min-height: auto; }
+// Wide screens with scroll-driven animations: each copy block is fixed where the column's text would be, and moved only
+// by its scroll animation (App.jsx), so no native scrolling competes with the eased scene changes.
+.story__copy.is-fixed-copy .scene__pin { position: fixed; top: 3rem; left: var(--copy-left); width: var(--copy-width); }
 .scene[data-tall='true'] .scene__pin { position: relative; top: auto; }
 
 .scene__pin {

@@ -218,77 +218,93 @@ export default function App() {
   };
 
   // Scene changes you scroll through (wide screens, where each scene holds in place for a buffer of scrolling).
-  // Within a buffer nothing changes. In the gap between two scenes their copy follows your scroll on an eased curve
+  // Within a buffer nothing changes. In the gap between two scenes the copy follows your scroll on an eased curve
   // instead of one-for-one: it eases off from rest, moves fastest mid-way, and slows into the next scene's rest,
-  // a bell-shaped speed that you drive. Stop scrolling and it stops; scroll back and it runs backwards. At a fraction u
-  // of the way through the gap, plain scrolling has moved the copy u of the distance; a nudge makes it ease(u)
-  // instead, and it is zero at both ends, so every resting point is unchanged.
-  // The nudge goes on the content inside each scene's pinned block (never on the pinned block or anything around it:
-  // Safari can only keep a pinned element in step with fast scrolling when nothing above it is moving), using the
-  // `translate` property so it stacks with the copy's own reveal animation rather than replacing it.
+  // a bell-shaped speed that you drive. Stop scrolling and it stops; scroll back and it runs backwards.
+  //
+  // How: each scene's copy block is fixed on screen, and a scroll-driven animation is the only thing that moves it:
+  // up from just below the window as the scene arrives, still through its buffer, out the top as it leaves. Nothing
+  // underneath is scrolling natively at the same time, so even if a browser works out the animation a beat behind a
+  // fast swipe, the copy can't shake: there is no second motion for it to fight. The sections keep their full height,
+  // so the page scrolls the same distance and every resting point, dot and link lands where it did.
+  // Browsers without scroll-driven animations, and windows too short to pin a scene, keep native scrolling with the
+  // same curve applied as a nudge from a scroll listener.
   useEffect(() => {
-    if (!wide) return undefined;
+    const column = document.querySelector('.story__copy');
+    if (!wide || !column) return undefined;
     // Ease in-out of power CURVE: speed rises and falls like a bell, peaking at CURVE times plain scrolling mid-way.
     // Higher is stronger (slower near the scenes, faster between them); 3 is cubic.
     const CURVE = 3;
     const ease = u => (u < 0.5 ? Math.pow(2 * u, CURVE) / 2 : 1 - Math.pow(2 - 2 * u, CURVE) / 2);
-    const nudge = (L, u) => `translate: 0 ${((u - ease(u)) * L).toFixed(2)}px;`;
     const movers = id => refs.current[id]?.querySelectorAll(':scope > .scene__pin > *') || [];
-    let gaps = [], raf = 0;
+    const sections = () => SCENES.map(sc => refs.current[sc.id]).filter(Boolean);
+    let gaps = [], rests = [], raf = 0, fixed = false;
     const measure = () => {
-      const vh = window.innerHeight;
-      gaps = [];
-      for (let k = 0; k < SCENES.length - 1; k++) {
-        const a = refs.current[SCENES[k].id], b = refs.current[SCENES[k + 1].id];
-        if (!a || !b) continue;
-        // a's buffer ends once its bottom reaches the bottom of the window; b's rest starts once its top meets the header.
-        const from = docTop(a) + a.offsetHeight - vh, to = sceneTop(b);
-        if (to - from > 4) gaps.push({ k, from, to });
-      }
+      const vh = window.innerHeight, secs = sections();
+      // Where each scene rests (its top meets the header) and where its buffer ends (its bottom meets the window's).
+      rests = secs.map(sec => ({ id: sec.dataset.scene, start: sceneTop(sec), end: docTop(sec) + sec.offsetHeight - vh }));
+      gaps = rests.slice(0, -1).map((r, k) => ({ k, from: r.end, to: rests[k + 1].start })).filter(g => g.to - g.from > 4);
     };
     const write = () => {
-      if (!SCROLL_FX) return;
-      if (reduced() || !gaps.length) { setFx('fx-gaps', ''); return; }
-      // One animation per gap, used by the two scenes either side of it. Each starts a little early and ends a little
-      // late, holding at zero inside the neighbouring buffers, so it is already running when the curve begins (a
-      // browser can take a frame to start an animation, which would show as a hitch at the start of the move).
-      const lead = Math.min(200, window.innerHeight / 4);
-      const css = gaps.map(({ k, from, to }) => {
-        const a = from - lead, span = to - from + 2 * lead, pct = y => ((y - a) / span * 100).toFixed(4) + '%';
-        const curve = Array.from({ length: 49 }, (_, i) => `${pct(from + (to - from) * i / 48)} { ${nudge(to - from, i / 48)} }`);
-        return `@keyframes fx-gap-${k} { 0% { ${nudge(1, 0)} } ${curve.join(' ')} 100% { ${nudge(1, 0)} } }`;
-      });
-      SCENES.forEach((sc, i) => {
-        const mine = gaps.filter(g => g.k === i || g.k === i - 1);   // the gap before this scene and the one after
-        if (!mine.length) return;
-        css.push(`#${sc.id} > .scene__pin > * { animation-name: ${mine.map(g => `fx-gap-${g.k}`).join(', ')};
-  animation-duration: auto; animation-timing-function: linear; animation-fill-mode: none; animation-timeline: scroll(root);
-  animation-range: ${mine.map(g => `${(g.from - lead).toFixed(1)}px ${(g.to + lead).toFixed(1)}px`).join(', ')}; }`);
+      const secs = sections();
+      fixed = SCROLL_FX && !reduced() && gaps.length > 0 && secs.every(sec => sec.dataset.tall !== 'true');
+      column.classList.toggle('is-fixed-copy', fixed);
+      if (!fixed) { setFx('fx-gaps', ''); return; }
+      // The fixed copy blocks sit exactly where the column's text would be.
+      const box = secs[0].getBoundingClientRect();
+      column.style.setProperty('--copy-left', box.left + 'px');
+      column.style.setProperty('--copy-width', box.width + 'px');
+      const css = rests.map((r, k) => {
+        // Breakpoints (scroll position → offset from the resting spot), with the eased gaps sampled in between.
+        const pts = [];
+        const curve = (from, to, startOff, endOff) => {
+          for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push([from + (to - from) * u, startOff + (endOff - startOff) * ease(u)]); }
+        };
+        const gapIn = gaps.find(g => g.k === k - 1), gapOut = gaps.find(g => g.k === k);
+        if (k === 0) pts.push([0, r.start], [r.start, 0]);              // arrives with the title's own scroll, one-for-one
+        else if (gapIn) curve(gapIn.from, gapIn.to, gapIn.to - gapIn.from, 0);
+        pts.push([r.start, 0]);
+        if (gapOut) { pts.push([r.end, 0]); curve(gapOut.from, gapOut.to, 0, -(gapOut.to - gapOut.from)); }
+        const a = pts[0][0], b = pts.at(-1)[0], span = Math.max(1, b - a);
+        const frames = pts.map(([y, off]) => `${((y - a) / span * 100).toFixed(4)}% { translate: 0 ${off.toFixed(2)}px; }`);
+        return `@keyframes fx-copy-${k} { ${frames.join(' ')} }\n` +
+          `#${r.id} > .scene__pin { animation: fx-copy-${k} auto linear both; animation-timeline: scroll(root); animation-range: ${a.toFixed(1)}px ${b.toFixed(1)}px; }`;
       });
       setFx('fx-gaps', css.join('\n'));
     };
-    // Fallback for browsers without scroll-driven animations: set the same nudge from a scroll listener.
+    // Fallback: native scrolling, with the curve applied to the two scenes either side of a gap from a scroll listener.
     let nudged = [];
     const paint = () => {
       raf = 0;
-      if (SCROLL_FX) return;
-      const y = window.scrollY, gap = !reduced() && gaps.find(({ from, to }) => y > from && y < to);
       nudged.forEach(el => { el.style.translate = ''; }); nudged = [];
+      if (fixed || reduced()) return;
+      const y = window.scrollY, gap = gaps.find(({ from, to }) => y > from && y < to);
       if (!gap) return;
       const L = gap.to - gap.from, u = (y - gap.from) / L, v = `0 ${((u - ease(u)) * L).toFixed(2)}px`;
       nudged = [...movers(SCENES[gap.k].id), ...movers(SCENES[gap.k + 1].id)];
       nudged.forEach(el => { el.style.translate = v; });
     };
-    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    const queue = () => { if (!fixed && !raf) raf = requestAnimationFrame(paint); };
     const refresh = () => { measure(); write(); paint(); };
     refresh();
     const ro = new ResizeObserver(refresh);
-    Object.values(refs.current).forEach(el => el && ro.observe(el));
+    sections().forEach(el => ro.observe(el));
+    ro.observe(column);
+    // A fixed copy block doesn't scroll into view when something inside it takes keyboard focus, so bring its
+    // scene to rest instead (only if it isn't already showing).
+    const onFocus = e => {
+      if (!fixed) return;
+      const sec = e.target.closest?.('section.scene'), r = sec && rests.find(x => x.id === sec.dataset.scene);
+      if (r && (window.scrollY < r.start - 1 || window.scrollY > r.end + 1)) window.scrollTo({ top: r.start, behavior: 'instant' });
+    };
+    column.addEventListener('focusin', onFocus);
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', refresh);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); setFx('fx-gaps', '');
+      column.classList.remove('is-fixed-copy');
       nudged.forEach(el => { el.style.translate = ''; });
+      column.removeEventListener('focusin', onFocus);
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
     };
   }, [wide]);
