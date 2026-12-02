@@ -12,6 +12,7 @@ export const CASE_STUDIES = {
 // animated blocks; scenes without a render keep the blocks.
 // Title screen before the story. The wordmark shrinks into the header as you scroll into the first scene.
 export const TITLE = {
+  eyebrow: 'IBM Software · Application resource management',
   prefix: 'IBM',
   name: 'Turbonomic',
   subtitle: 'The right resources for every application, automatically.'

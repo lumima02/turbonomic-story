@@ -48,8 +48,9 @@
 // ibm.com's blue text gradient ("blue dark to light"), clipped to the text. Night: blue 50 → blue 30.
 // Day: blue 70 → blue 50. Used by the title's subtitle and the Next steps roles, so they always match.
 @mixin blue-gradient-text {
-  background-image: linear-gradient(90deg, #4589FF, #A6C8FF); -webkit-background-clip: text; background-clip: text; color: transparent;
-  body.cds--white & { background-image: linear-gradient(90deg, #0043CE, #4589FF); }
+  --grad-a: #4589FF; --grad-b: #A6C8FF;
+  background-image: linear-gradient(90deg, var(--grad-a), var(--grad-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  body.cds--white & { --grad-a: #0043CE; --grad-b: #4589FF; }
   @media (forced-colors: active) { background: none; color: CanvasText; }
 }
 
@@ -451,15 +452,26 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 @keyframes load-down { from { opacity: 0; transform: translateY(-100%); } }
 @keyframes load-rise { from { opacity: 0; transform: translateY($spacing-07); } }
 .cds--header { animation: load-down $slow $ease-entrance backwards; }
-.title__mark .title__in { animation: load-rise $slow $ease-entrance 150ms backwards; }
-.title__sub .title__in { animation: load-rise $slow $ease-entrance 400ms backwards; }
-.title__cue { animation: fade-in $slow $ease-entrance 900ms backwards; }
+// The two words of the wordmark rise into view through a mask (the wordmark's own box), as on ibm.com heroes; then a
+// highlight sweeps once across the subtitle's gradient. The blocks field drifts up and fades in behind.
+@keyframes word-rise { from { transform: translateY(125%); } }
+@keyframes sub-sweep { from { background-position: 100% 0, 0 0; } to { background-position: 0% 0, 0 0; } }
+@keyframes field-in { from { opacity: 0; transform: translateY($spacing-09); } }
+.title__eyebrow .title__in { animation: load-rise $slow $ease-entrance 100ms backwards; }
+.title__word { display: inline-block; animation: word-rise 1s $ease-entrance 250ms backwards; }
+.title__word--2 { animation-delay: 380ms; }
+.title__sub .title__in { animation: load-rise $slow $ease-entrance 650ms backwards, sub-sweep 1.6s $ease 1.2s both; }
+.title__field { animation: field-in 1.4s $ease-entrance 300ms backwards; }
+.title__cue { animation: fade-in $slow $ease-entrance 1.4s backwards; }
 
 // ---------- Title screen ----------
 // Flush-left on the same grid column as each scene's copy, vertically centered, in Carbon's display type.
 // The wordmark keeps the UI shell's lockup (IBM regular, product name semibold) so it can shrink exactly onto
 // the header's own name; App.jsx moves it as you scroll. Letter spacing is set there to match the header.
-.title__grid { width: 100%; }
+// The section clips the blocks field at the window's edge (overflow: clip leaves the fixed wordmark alone).
+.title { position: relative; overflow: clip; }
+.title__grid { position: relative; z-index: 1; width: 100%; }
+.title__eyebrow { margin: 0 0 $spacing-06; @include type.type-style('body-compact-01'); text-transform: uppercase; letter-spacing: 0.1em; color: theme.$text-secondary; }
 // --t is the wordmark size: Carbon display-04's range (42px to 156px), scaled with the window. The subtitle is sized
 // from it, so on laptops it runs about as wide as the wordmark on one line; on phones it wraps into balanced lines.
 .title__col { --t: clamp(2.625rem, 8.3vw, 9.75rem);
@@ -468,14 +480,39 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 .title__spacer { height: var(--t); }
 // Fixed, and placed over the spacer by App.jsx, which then moves it along its path into the header.
 .title__mark { position: fixed; top: 0; left: 0; z-index: 8001; margin: 0; font-size: var(--t); font-weight: 600; line-height: 1;
-  white-space: nowrap; color: theme.$text-primary; transform-origin: 0 50%; will-change: transform, opacity; pointer-events: none; }
+  white-space: nowrap; color: theme.$text-primary; transform-origin: 0 50%; will-change: transform, opacity; pointer-events: none;
+  clip-path: inset(-0.25em -0.3em -0.3em -0.3em); }   // the mask its words rise through on load (a little roomier than the letters)
 .title__prefix { font-weight: 400; }
 // Until the wordmark has landed on it, the header's name is hidden (its link still works); then it takes over.
 .cds--header__name.is-covered { color: transparent; }
 .title__in { display: inline-block; }
 .title__sub { margin-top: calc(var(--t) * 0.28); font-size: max(1.25rem, calc(var(--t) * 0.3)); font-weight: 300; line-height: 1.3; letter-spacing: 0;
   text-wrap: balance; color: theme.$link-primary; }
-.title__sub .title__in { @include blue-gradient-text; }
+.title__sub .title__in { @include blue-gradient-text; --shine: #FFFFFF;
+  background-image: linear-gradient(100deg, transparent 38%, var(--shine) 50%, transparent 62%), linear-gradient(90deg, var(--grad-a), var(--grad-b));
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 0% 0, 0 0; }
+body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue glint on white, never a white gap
+
+// Blocks field: the open lower right of the title screen, clear of the text, like the art on ibm.com heroes.
+.title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(32rem, 30vw); z-index: 0; pointer-events: none; }
+.title__field { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.85; }
+@include bp.breakpoint-down(md) { .title__field-wrap { display: none; } }
+.tf-plate { fill: theme.$layer-01; stroke: theme.$border-subtle-01; stroke-width: 1; }
+.tf-top { fill: var(--block-teal-top); } .tf-left { fill: var(--block-teal-left); } .tf-right { fill: var(--block-teal-right); }
+// A drifting block: congested (red, squeezed) or oversized (yellow, swollen), then rebalanced to healthy teal, on a loop.
+.tf-block--red { --from-top: var(--block-red-top); --from-left: var(--block-red-left); --from-right: var(--block-red-right); --from-scale: 0.84; }
+.tf-block--yellow { --from-top: var(--block-yellow-top); --from-left: var(--block-yellow-left); --from-right: var(--block-yellow-right); --from-scale: 1.16; }
+.tf-block--red, .tf-block--yellow { transform-box: fill-box; transform-origin: 50% 100%; animation: tf-scale 9s $ease infinite both; }
+.tf-block--red polygon, .tf-block--yellow polygon { animation: 9s $ease infinite both; }
+.tf-block--red .tf-top, .tf-block--yellow .tf-top { animation-name: tf-top; }
+.tf-block--red .tf-left, .tf-block--yellow .tf-left { animation-name: tf-left; }
+.tf-block--red .tf-right, .tf-block--yellow .tf-right { animation-name: tf-right; }
+@keyframes tf-scale { 0%, 12% { transform: scale(var(--from-scale)); } 36%, 80% { transform: scale(1); } 96%, 100% { transform: scale(var(--from-scale)); } }
+// Colour switches are quick (so no muddy in-between shade shows); the size eases slowly around them.
+@keyframes tf-top { 0%, 20% { fill: var(--from-top); } 21%, 82% { fill: var(--block-teal-top); } 83%, 100% { fill: var(--from-top); } }
+@keyframes tf-left { 0%, 20% { fill: var(--from-left); } 21%, 82% { fill: var(--block-teal-left); } 83%, 100% { fill: var(--from-left); } }
+@keyframes tf-right { 0%, 20% { fill: var(--from-right); } 21%, 82% { fill: var(--block-teal-right); } 83%, 100% { fill: var(--from-right); } }
+.title__field.is-paused .tf-block, .title__field.is-paused polygon { animation-play-state: paused; }
 .title__cue { position: absolute; bottom: $spacing-07; left: 0; width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: flex-start;
   padding: 0; border: 0; background: none; color: theme.$icon-secondary; cursor: pointer; transition: color $fast $ease; }
 .title__cue:hover { color: theme.$icon-primary; }
@@ -489,7 +526,7 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue { animation: none !important; }
+  .block__bob.is-floating, .hotspot, .stage__render, .compare__tag, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }

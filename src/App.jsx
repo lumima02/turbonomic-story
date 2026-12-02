@@ -8,6 +8,7 @@ import { ArrowRight, Launch, Share, Copy, Information, WarningAltFilled, ErrorFi
 import { SCENES, DEMO_URL, CASE_STUDIES, LEGEND, TITLE } from './content.js';
 import Stage, { blockPosition } from './components/Stage.jsx';
 import SupplyChain from './components/SupplyChain.jsx';
+import TitleField from './components/TitleField.jsx';
 
 const STATUS_ICON = { warning: WarningAltFilled, error: ErrorFilled, success: CheckmarkFilled };
 const byId = id => SCENES.find(s => s.id === id);
@@ -315,7 +316,7 @@ export default function App() {
   // fixed (a spacer holds its place) and its path depends only on scroll progress: its left edge travels a straight
   // line to the header name's left edge, setting off at about the speed of the scroll and slowing heavily as it settles; its
   // size shrinks by the same ratio for every bit of scroll.
-  const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null);
+  const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null), titleEyebrowRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
   useLayoutEffect(() => {
     const mark = titleRef.current, sub = titleSubRef.current, cue = cueRef.current, spacer = spacerRef.current;
@@ -362,7 +363,10 @@ export default function App() {
         scrollAnim('.title__mark', 'fx-title-mark', 0, geo.dist),
         scrollAnim('.cds--header__name', 'fx-title-name', 0, geo.dist),
         scrollAnim('.title__sub', 'fx-title-fade', 0, geo.dist),
-        scrollAnim('.title__cue svg', 'fx-title-fade', 0, geo.dist)
+        scrollAnim('.title__cue svg', 'fx-title-fade', 0, geo.dist),
+        scrollAnim('.title__eyebrow', 'fx-title-fade', 0, geo.dist),
+        keyframes('fx-title-field', 40, p => `opacity: ${clamp01(1 - p * 1.6).toFixed(3)};`),
+        scrollAnim('.title__field-wrap', 'fx-title-field', 0, geo.dist)
       ].join('\n'));
     };
     const paint = () => {
@@ -376,6 +380,9 @@ export default function App() {
       name.classList.toggle('is-covered', !v.landed);
       if (sub) sub.style.opacity = String(v.fade);
       if (cue) cue.style.opacity = String(v.fade);
+      if (titleEyebrowRef.current) titleEyebrowRef.current.style.opacity = String(v.fade);
+      const field = document.querySelector('.title__field-wrap');
+      if (field) field.style.opacity = String(clamp01(1 - p * 1.6));
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
     const refresh = () => { measure(); write(); paint(); };
@@ -462,11 +469,13 @@ export default function App() {
 
       <main id="main" className="story">
         <section className="title" aria-labelledby="title-h">
+          <div className="title__field-wrap"><TitleField paused={!onTitle} /></div>
           <Grid className="title__grid">
             <Column sm={4} md={8} lg={{ start: 2, end: 16 }} className="title__col">
+              <p ref={titleEyebrowRef} className="title__eyebrow"><span className="title__in">{TITLE.eyebrow}</span></p>
               <div ref={spacerRef} className="title__spacer" aria-hidden="true" />
               <h1 id="title-h" ref={titleRef} className="title__mark">
-                <span className="title__in"><span className="title__prefix">{TITLE.prefix}</span>{'\u00a0'}{TITLE.name}</span>
+                <span className="title__in"><span className="title__word title__prefix">{TITLE.prefix}</span>{'\u00a0'}<span className="title__word title__word--2">{TITLE.name}</span></span>
               </h1>
               <p ref={titleSubRef} className="title__sub"><span className="title__in">{TITLE.subtitle}</span></p>
               <button ref={cueRef} type="button" className="title__cue" aria-label="Start the story" onClick={() => scrollTo(SCENES[0].id)}>
