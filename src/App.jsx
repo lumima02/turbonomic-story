@@ -200,7 +200,7 @@ export default function App() {
   // first scene, and locks into place exactly over the header's own "IBM Turbonomic". At that moment the header's name
   // takes over (same place, same size, so the handover can't be seen) and stays shown from then on. The wordmark is
   // fixed (a spacer holds its place) and its path depends only on scroll progress: its left edge travels a straight
-  // line to the header name's left edge, setting off at about the speed of the scroll and slowing as it settles; its
+  // line to the header name's left edge, setting off at about the speed of the scroll and slowing heavily as it settles; its
   // size shrinks by the same ratio for every bit of scroll.
   const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
@@ -208,7 +208,7 @@ export default function App() {
     const mark = titleRef.current, sub = titleSubRef.current, cue = cueRef.current, spacer = spacerRef.current;
     const name = document.querySelector('.cds--header__name');
     if (!mark || !name || !spacer) return undefined;
-    const settle = t => 1 - (1 - t) * (1 - t);   // ease-out: sets off with the scroll, glides to a stop
+    const settle = t => 1 - Math.pow(1 - t, 3);   // ease-out cubic: a heavy settle, most of the last stretch spent slowing to a stop
     const clamp01 = v => Math.min(1, Math.max(0, v));
     let geo = null, raf = 0;
     const measure = () => {
@@ -224,7 +224,7 @@ export default function App() {
       mark.style.top = top + 'px';
       const subTop = sub ? sub.getBoundingClientRect().top + window.scrollY : Infinity;
       geo = { x: r.left, cy: top + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs, subTop, halfH: r.height / 2,
-        dist: Math.max(240, mark.closest('.title').offsetHeight) };
+        dist: Math.max(300, mark.closest('.title').offsetHeight * 1.25) };   // a little past the first scene's arrival, for a long, slow landing
     };
     const paint = () => {
       raf = 0; if (!geo) return;
