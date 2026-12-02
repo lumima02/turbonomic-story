@@ -256,6 +256,8 @@ body.cds--white .stat__value { background-image: linear-gradient(90deg, #0F62FE,
 .stat { container-type: inline-size; }
 .stat__value { font-size: min(2.625rem, calc(100cqi / (var(--chars, 4) * 0.6 + 0.1))); }   // ibm.com's size; all three shrink together only if the longest figure (Plex Mono is 0.6em a character) would outgrow its tile
 @media (forced-colors: active) { .stat__value { background: none; color: CanvasText; } }
+// Holds the final figure's width while counting (Plex Mono digits are all one width), so nothing shifts.
+.stat__count { display: inline-block; }
 .stat__label { @include type.type-style('body-compact-01'); color: theme.$text-secondary; }
 .stat__source { @include type.type-style('helper-text-01'); color: theme.$text-helper; margin-top: auto; padding-top: $spacing-05; }
 

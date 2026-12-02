@@ -619,15 +619,15 @@ export default function App() {
 
                   {s.id === 'results' && (
                     <>
-                      <div className="scene__stats" style={{ '--chars': Math.max(...s.stats.map(st => st.value.length)) }}>
+                      <CountUpGroup className="scene__stats" style={{ '--chars': Math.max(...s.stats.map(st => st.value.length)) }}>
                         {s.stats.map((st, n) => (
                           <Tile key={n} className="stat">
-                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}>{st.value}</p>
+                            <p className={'stat__value' + (st.small ? ' stat__value--small' : '')}><CountUp value={st.value} delay={n * 150} /></p>
                             <p className="stat__label">{st.label}</p>
                             <p className="stat__source">{st.source}</p>
                           </Tile>
                         ))}
-                      </div>
+                      </CountUpGroup>
                       <div className="scene__links">
                         {Object.entries(CASE_STUDIES).map(([name, url]) => (
                           <Link key={name} href={url} target="_blank" rel="noopener noreferrer" renderIcon={ArrowRight}>Read the {name} case study</Link>
@@ -709,6 +709,57 @@ export default function App() {
 }
 
 // What the block colors mean, above the stage. Each swatch is a tiny block drawn with the same face colors.
+// Scene 6's figures count up from zero once the stats are fully on screen, and reset once they leave, so they play
+// again on the next visit. The group tells its counters when to start; each eases out over 1.4s, staggered.
+// Screen readers get only the final figure; with reduced motion the final figure shows straight away.
+const CountStart = React.createContext(false);
+function CountUpGroup({ children, ...props }) {
+  const ref = useRef(null);
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const r = ref.current?.getBoundingClientRect(); if (!r) return;
+      if (r.top >= HEADER && r.bottom <= innerHeight) setGo(true);
+      else if (r.bottom <= 0 || r.top >= innerHeight) setGo(false);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    check();
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
+  }, []);
+  return <div ref={ref} {...props}><CountStart.Provider value={go}>{children}</CountStart.Provider></div>;
+}
+
+function CountUp({ value, delay = 0 }) {
+  const go = React.useContext(CountStart);
+  const [, pre, num, post] = value.match(/^(\D*)([\d,.]+)(.*)$/) || [];
+  const target = num ? parseFloat(num.replace(/,/g, '')) : 0, decimals = num?.includes('.') ? num.split('.')[1].length : 0;
+  const fmt = v => pre + v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + post;
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current; if (!el || !num) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = value; return; }
+    if (!go) { el.textContent = fmt(0); return; }
+    let raf, t0 = null;
+    const tick = t => {
+      if (t0 === null) t0 = t;
+      const u = Math.min(1, Math.max(0, (t - t0 - delay) / 1400)), e = 1 - Math.pow(1 - u, 4);
+      el.textContent = u >= 1 ? value : fmt(Math.round(target * e * 10 ** decimals) / 10 ** decimals);
+      if (u < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [go]);
+  return (
+    <>
+      <span ref={ref} className="stat__count" aria-hidden="true" style={{ minWidth: `${value.length}ch` }}>{num ? fmt(0) : value}</span>
+      <span className="cds--visually-hidden">{value}</span>
+    </>
+  );
+}
+
 function Legend({ active, innerRef }) {
   const shown = LEGEND.scenes.includes(active);
   // Past its scene, it leaves upward (as if scrolled off); before it, it waits below.
