@@ -5,9 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="How IBM Turbonomic keeps applications performing while controlling infrastructure cost." />
     <title>IBM Turbonomic: the right resources for every application</title>
-    <script type="module" crossorigin src="./assets/index-BvuKY5oN.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BGnB-ig0.css">
-  </head>
+    <script type="module" crossorigin src="./assets/index-D_cPfuKk.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-7LSP2_d_.css">
+  <script>
+(function () {
+  var id = 'mx6lmni3', url = new URL(location.href);
+  if (url.searchParams.has('v')) { url.searchParams.delete('v'); history.replaceState(null, '', url.pathname + url.search + url.hash); }
+  function check() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (!v || v.id === id || sessionStorage.getItem('reloaded-' + v.id)) return;
+      sessionStorage.setItem('reloaded-' + v.id, '1');
+      url.searchParams.set('v', v.id);
+      location.replace(url.href);
+    }).catch(function () {});
+  }
+  check();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();
+</script>
+</head>
   <body>
     <div id="root"></div>
   </body>
