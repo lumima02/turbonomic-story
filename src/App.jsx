@@ -218,18 +218,22 @@ export default function App() {
   };
 
   // Scene changes you scroll through (wide screens, where each scene holds in place for a buffer of scrolling).
-  // Within a buffer nothing changes. In the gap between two scenes the copy follows your scroll on an eased curve
+  // Within a buffer nothing changes. In the gap between two scenes their copy follows your scroll on an eased curve
   // instead of one-for-one: it eases off from rest, moves fastest mid-way, and slows into the next scene's rest,
-  // a bell-shaped speed that you drive. Stop scrolling and it stops; scroll back and it runs backwards. It works by
-  // nudging the copy column: at a fraction u of the way through the gap, plain scrolling has moved the copy u of the
-  // distance; the nudge makes it ease(u) instead, and it is zero at both ends, so every resting point is unchanged.
+  // a bell-shaped speed that you drive. Stop scrolling and it stops; scroll back and it runs backwards. At a fraction u
+  // of the way through the gap, plain scrolling has moved the copy u of the distance; a nudge makes it ease(u)
+  // instead, and it is zero at both ends, so every resting point is unchanged.
+  // The nudge goes on the content inside each scene's pinned block (never on the pinned block or anything around it:
+  // Safari can only keep a pinned element in step with fast scrolling when nothing above it is moving), using the
+  // `translate` property so it stacks with the copy's own reveal animation rather than replacing it.
   useEffect(() => {
-    const column = document.querySelector('.story__copy');
-    if (!wide || !column) return undefined;
+    if (!wide) return undefined;
     // Ease in-out of power CURVE: speed rises and falls like a bell, peaking at CURVE times plain scrolling mid-way.
     // Higher is stronger (slower near the scenes, faster between them); 3 is cubic.
     const CURVE = 3;
     const ease = u => (u < 0.5 ? Math.pow(2 * u, CURVE) / 2 : 1 - Math.pow(2 - 2 * u, CURVE) / 2);
+    const nudge = (L, u) => `translate: 0 ${((u - ease(u)) * L).toFixed(2)}px;`;
+    const movers = id => refs.current[id]?.querySelectorAll(':scope > .scene__pin > *') || [];
     let gaps = [], raf = 0;
     const measure = () => {
       const vh = window.innerHeight;
@@ -239,33 +243,41 @@ export default function App() {
         if (!a || !b) continue;
         // a's buffer ends once its bottom reaches the bottom of the window; b's rest starts once its top meets the header.
         const from = docTop(a) + a.offsetHeight - vh, to = sceneTop(b);
-        if (to - from > 4) gaps.push([from, to]);
+        if (to - from > 4) gaps.push({ k, from, to });
       }
     };
-    const nudge = (L, u) => `transform: translate3d(0, ${((u - ease(u)) * L).toFixed(2)}px, 0);`;
     const write = () => {
       if (!SCROLL_FX) return;
       if (reduced() || !gaps.length) { setFx('fx-gaps', ''); return; }
-      // One animation per gap. Each starts a little early and ends a little late, holding at zero inside the
-      // neighbouring buffers, so it is already running when the curve begins (a browser can take a frame to start
-      // an animation, which would show as a hitch at the start of the move).
+      // One animation per gap, used by the two scenes either side of it. Each starts a little early and ends a little
+      // late, holding at zero inside the neighbouring buffers, so it is already running when the curve begins (a
+      // browser can take a frame to start an animation, which would show as a hitch at the start of the move).
       const lead = Math.min(200, window.innerHeight / 4);
-      setFx('fx-gaps', gaps.map(([from, to], k) => {
+      const css = gaps.map(({ k, from, to }) => {
         const a = from - lead, span = to - from + 2 * lead, pct = y => ((y - a) / span * 100).toFixed(4) + '%';
         const curve = Array.from({ length: 49 }, (_, i) => `${pct(from + (to - from) * i / 48)} { ${nudge(to - from, i / 48)} }`);
         return `@keyframes fx-gap-${k} { 0% { ${nudge(1, 0)} } ${curve.join(' ')} 100% { ${nudge(1, 0)} } }`;
-      }).join('\n') + `
-.story__copy { animation-name: ${gaps.map((_, k) => `fx-gap-${k}`).join(', ')}; animation-duration: auto; animation-timing-function: linear;
-  animation-fill-mode: none; animation-timeline: scroll(root);
-  animation-range: ${gaps.map(([from, to]) => `${(from - lead).toFixed(1)}px ${(to + lead).toFixed(1)}px`).join(', ')}; }`);
+      });
+      SCENES.forEach((sc, i) => {
+        const mine = gaps.filter(g => g.k === i || g.k === i - 1);   // the gap before this scene and the one after
+        if (!mine.length) return;
+        css.push(`#${sc.id} > .scene__pin > * { animation-name: ${mine.map(g => `fx-gap-${g.k}`).join(', ')};
+  animation-duration: auto; animation-timing-function: linear; animation-fill-mode: none; animation-timeline: scroll(root);
+  animation-range: ${mine.map(g => `${(g.from - lead).toFixed(1)}px ${(g.to + lead).toFixed(1)}px`).join(', ')}; }`);
+      });
+      setFx('fx-gaps', css.join('\n'));
     };
+    // Fallback for browsers without scroll-driven animations: set the same nudge from a scroll listener.
+    let nudged = [];
     const paint = () => {
       raf = 0;
       if (SCROLL_FX) return;
-      const y = window.scrollY, gap = !reduced() && gaps.find(([from, to]) => y > from && y < to);
-      if (!gap) { column.style.transform = ''; return; }
-      const [from, to] = gap, L = to - from, u = (y - from) / L;
-      column.style.transform = `translate3d(0, ${((u - ease(u)) * L).toFixed(2)}px, 0)`;
+      const y = window.scrollY, gap = !reduced() && gaps.find(({ from, to }) => y > from && y < to);
+      nudged.forEach(el => { el.style.translate = ''; }); nudged = [];
+      if (!gap) return;
+      const L = gap.to - gap.from, u = (y - gap.from) / L, v = `0 ${((u - ease(u)) * L).toFixed(2)}px`;
+      nudged = [...movers(SCENES[gap.k].id), ...movers(SCENES[gap.k + 1].id)];
+      nudged.forEach(el => { el.style.translate = v; });
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
     const refresh = () => { measure(); write(); paint(); };
@@ -275,7 +287,8 @@ export default function App() {
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', refresh);
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); column.style.transform = ''; setFx('fx-gaps', '');
+      cancelAnimationFrame(raf); ro.disconnect(); setFx('fx-gaps', '');
+      nudged.forEach(el => { el.style.translate = ''; });
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
     };
   }, [wide]);
