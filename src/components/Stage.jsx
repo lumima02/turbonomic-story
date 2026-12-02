@@ -27,7 +27,9 @@ const plate = () => {
 };
 const PLATE = plate();
 
-const hidden = { c: 'teal', s: 0.01, o: 0 };
+// A block that isn't shown. It waits in neutral gray, so one that fades in as a scene arrives never flashes a color
+// it isn't meant to have (scene 4's new layers, for one, must arrive gray before the scan lights them).
+const hidden = { c: 'gray', s: 0.01, o: 0 };
 const all = c => Array.from({ length: 9 }, () => ({ c, s: 1, o: 1 }));
 // Block sizes by health: congested (red) blocks are small, healthy (teal) full size, and oversized (yellow)
 // exactly halfway between the two.
@@ -347,10 +349,11 @@ export function StageSvg({ state, label }) {
                     {order.filter(([BL]) => BL === L).map(([, i, j]) => {
                       const k = j * 3 + i;
                       const b = state.layers[L][k];
-                      // Gray until the plane reaches the layer (and before the sweep starts at all).
+                      // Gray until the plane reaches the layer (and before the sweep starts at all). Arriving in the
+                      // scene, blocks go gray at once; only a sweep restarting fades them back front row first.
                       const dark = state.scan && (!plane || !plane.lit[L]);
                       return <Block key={k} i={i} j={j} index={L * 9 + k} state={dark ? { ...b, c: 'gray' } : b}
-                        fillDelay={dark ? RESET_DELAY(i, j) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0} delay={delayFor(L, i, j)}
+                        fillDelay={dark ? (plane ? RESET_DELAY(i, j) : 0) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0} delay={delayFor(L, i, j)}
                         clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined}
                         pulse={n === (scanning && (state.lift[L] * G + H * b.s) >= plane.h ? 1 : 0)}
                         pushRef={L === 0 ? el => { (live.current.els[k] ||= [])[n] = el; } : undefined} />;
