@@ -196,52 +196,98 @@ export default function App() {
     glide.current = stop;
     raf = requestAnimationFrame(step);
   };
-  // Title screen: the big wordmark slides and shrinks into the header as you scroll down to the first scene, landing
-  // exactly on the header's own "IBM Turbonomic", which then takes over. It is scroll-linked, so it moves only as
-  // fast as you scroll and reverses when you scroll back up. The progress dots wait until the story starts.
-  const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null);
+  // Title screen: the big wordmark glides and shrinks into the header as you scroll down to the first scene, landing
+  // exactly on the header's own "IBM Turbonomic", which fades in as the wordmark fades out. The wordmark is fixed
+  // (a spacer holds its place), and its path is a pure function of scroll progress: it starts by riding up with the
+  // page, then curves into the header; its size shrinks by the same ratio for every bit of scroll, so nothing
+  // speeds up at the end. Where the browser supports scroll-driven animations (current Chrome, Edge and Safari)
+  // the path runs on the browser's own scroll timeline, so it never lags a frame behind; elsewhere a scroll
+  // listener paints the same path.
+  const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
   useLayoutEffect(() => {
-    const mark = titleRef.current, sub = titleSubRef.current;
+    const mark = titleRef.current, sub = titleSubRef.current, cue = cueRef.current, spacer = spacerRef.current;
     const name = document.querySelector('.cds--header__name');
-    if (!mark || !name) return undefined;
-    let geo = null, raf = 0;
+    if (!mark || !name || !spacer) return undefined;
+    const root = document.documentElement;
+    const smooth = t => t * t * t * (t * (6 * t - 15) + 10);   // smootherstep: eases out of rest and into place
+    const clamp01 = v => Math.min(1, Math.max(0, v));
+    let geo = null;
     const measure = () => {
-      mark.style.transform = '';
-      // The header text's box (a Range gives the glyphs, not the link's padding) and the title's own box.
+      // The spacer is where the wordmark sits at the top of the page; the header text is where it ends up.
+      const r = spacer.getBoundingClientRect(), top = r.top + window.scrollY;
       const range = document.createRange(); range.selectNodeContents(name);
       const t = range.getBoundingClientRect(), ns = getComputedStyle(name);
       // The header may still be sliding in on load; measure where it will rest, not where it is mid-slide.
       const header = name.closest('.cds--header'), slide = header ? new DOMMatrix(getComputedStyle(header).transform).m42 : 0;
       const fs = parseFloat(getComputedStyle(mark).fontSize), nfs = parseFloat(ns.fontSize);
       mark.style.letterSpacing = (parseFloat(ns.letterSpacing) || 0) / nfs + 'em';   // same spacing once scaled down
-      const r = mark.getBoundingClientRect();
-      geo = { x: r.left, cy: r.top + window.scrollY + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs,
-        dist: Math.max(200, mark.closest('.title').offsetHeight * 0.9) };   // lands as the first scene arrives
+      mark.style.left = r.left + 'px';
+      mark.style.top = top + 'px';
+      geo = { x: r.left, cy: top + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs,
+        dist: Math.max(240, mark.closest('.title').offsetHeight) };
     };
-    const ease = t => t * t * (3 - 2 * t);
+    // Everything at scroll progress p (0 = top of page, 1 = landed in the header).
+    const at = p => {
+      const w = smooth(p);
+      const ride = geo.cy - p * geo.dist;                       // where plain scrolling would carry it
+      const cy = ride + (geo.tcy - ride) * w;
+      const fadeOut = clamp01((1 - p) / 0.08);                  // the last 8% crossfades into the header's name
+      return {
+        mark: { transform: `translate(${(geo.tx - geo.x) * w}px, ${cy - geo.cy}px) scale(${Math.pow(geo.scale, w)})`, opacity: fadeOut },
+        name: { opacity: 1 - fadeOut },
+        sub: { opacity: clamp01(1 - p * 2.2) }
+      };
+    };
+    let anims = [], raf = 0;
+    const usesTimeline = typeof window.ScrollTimeline === 'function';
+    const build = () => {
+      measure();
+      anims.forEach(a => a.cancel()); anims = [];
+      if (usesTimeline) {
+        // Keyframe offsets are fractions of the whole page's scroll, so the path ends at `dist` and then holds.
+        const max = Math.max(1, root.scrollHeight - window.innerHeight), f = Math.min(1, geo.dist / max);
+        const N = 48, frames = { mark: [], name: [], sub: [] };
+        for (let k = 0; k <= N; k++) {
+          const v = at(k / N);
+          for (const key of Object.keys(frames)) frames[key].push({ ...v[key], offset: (k / N) * f });
+        }
+        if (f < 1) for (const key of Object.keys(frames)) frames[key].push({ ...at(1)[key], offset: 1 });
+        const timeline = new window.ScrollTimeline({ source: root, axis: 'block' });
+        const run = (el, kf) => { if (el) anims.push(el.animate(kf, { timeline, fill: 'both', easing: 'linear' })); };
+        try {
+          run(mark, frames.mark); run(name, frames.name); run(sub, frames.sub); run(cue, frames.sub);
+          return;
+        } catch { anims.forEach(a => a.cancel()); anims = []; }
+      }
+      paint();
+    };
+    const progress = () => clamp01(window.scrollY / geo.dist);
     const paint = () => {
       raf = 0; if (!geo) return;
-      const y = window.scrollY, p = Math.min(1, Math.max(0, y / geo.dist)), e = ease(p);
-      const done = p >= 1;
-      // Where the title's center should be on screen, minus where scrolling has naturally put it.
-      const dy = (geo.cy + (geo.tcy - geo.cy) * e) - (geo.cy - y);
-      const dx = (geo.tx - geo.x) * e;
-      mark.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + (geo.scale - 1) * e})`;
-      mark.style.opacity = done ? 0 : 1;
-      name.style.opacity = done ? '' : 0;
-      const fade = String(Math.max(0, 1 - p * 2.2));
-      if (sub) sub.style.opacity = fade;
-      if (cueRef.current) cueRef.current.style.opacity = fade;
+      const p = progress();
+      if (!anims.length) {
+        const v = at(p);
+        mark.style.transform = v.mark.transform; mark.style.opacity = v.mark.opacity;
+        name.style.opacity = v.name.opacity;
+        if (sub) sub.style.opacity = v.sub.opacity;
+        if (cue) cue.style.opacity = v.sub.opacity;
+      }
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const remeasure = () => { measure(); paint(); };
-    remeasure();
-    document.fonts?.ready.then(remeasure);
+    build();
+    document.fonts?.ready.then(build);
+    // The page's height feeds the timeline offsets, so rebuild when it changes (fonts, window size, content).
+    const ro = new ResizeObserver(() => build());
+    ro.observe(document.body);
     window.addEventListener('scroll', queue, { passive: true });
-    window.addEventListener('resize', remeasure);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', queue); window.removeEventListener('resize', remeasure); name.style.opacity = ''; };
+    window.addEventListener('resize', build);
+    return () => {
+      cancelAnimationFrame(raf); ro.disconnect(); anims.forEach(a => a.cancel());
+      window.removeEventListener('scroll', queue); window.removeEventListener('resize', build);
+      name.style.opacity = '';
+    };
   }, []);
 
   // Executing an action shows Carbon's inline loading for a moment, then marks it done (and its block rebalances).
@@ -310,6 +356,7 @@ export default function App() {
         <section className="title" aria-labelledby="title-h">
           <Grid className="title__grid">
             <Column sm={4} md={8} lg={{ start: 2, end: 16 }} className="title__col">
+              <div ref={spacerRef} className="title__spacer" aria-hidden="true" />
               <h1 id="title-h" ref={titleRef} className="title__mark">
                 <span className="title__in"><span className="title__prefix">{TITLE.prefix}</span>{'\u00a0'}{TITLE.name}</span>
               </h1>
