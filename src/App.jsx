@@ -172,30 +172,82 @@ export default function App() {
   }, [active, wide, option]);   // the trade-off options stack the blocks to different heights
 
   // Jumps to a scene glide rather than snap: an eased scroll whose length grows with the distance (about 1s for
-  // the next scene, up to 2.4s across the whole story). Any wheel, touch or key input hands control back at once.
+  // the next scene, up to 2.4s across the whole story). The ease in-out gives a bell-shaped speed: it ramps up,
+  // peaks midway and slows into place. A jump you asked for (a dot, "See how it works") hands control back the moment
+  // you wheel, touch or press a key. A scene change (below) is "locked": your scrolling can't fight it mid-flight.
   const glide = useRef(null);
-  const scrollTo = id => {
-    const el = refs.current[id]; if (!el) return;
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const glideTo = (target, { locked = false, onDone } = {}) => {
     const root = document.documentElement;
-    const target = el.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(el).scrollMarginTop || 0);
     glide.current?.();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { window.scrollTo(0, target); return; }
+    if (reduced()) { window.scrollTo(0, target); onDone?.(); return; }
     const from = window.scrollY, dist = target - from;
     const dur = Math.min(2400, 900 + Math.abs(dist) / window.innerHeight * 180);
-    const ease = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);   // ease in-out, gentle start and landing
+    const ease = t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);   // ease in-out: ramp up, glide, settle
+    const block = e => e.preventDefault();
+    const blockKeys = e => { if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) e.preventDefault(); };
+    const inputs = locked ? [['wheel', block], ['touchmove', block], ['keydown', blockKeys]] : [['wheel', null], ['touchstart', null], ['keydown', null]];
     let raf, t0;
-    const stop = () => { cancelAnimationFrame(raf); root.style.scrollBehavior = '';
-      ['wheel', 'touchstart', 'keydown'].forEach(e => window.removeEventListener(e, stop)); glide.current = null; };
+    const stop = () => {
+      cancelAnimationFrame(raf); root.style.scrollBehavior = '';
+      inputs.forEach(([e, fn]) => window.removeEventListener(e, fn || stop));
+      if (glide.current === stop) glide.current = null;
+    };
     const step = now => {
       t0 ??= now; const t = Math.min(1, (now - t0) / dur);
       window.scrollTo(0, from + dist * ease(t));
-      if (t < 1) raf = requestAnimationFrame(step); else stop();
+      if (t < 1) raf = requestAnimationFrame(step); else { stop(); onDone?.(); }
     };
     root.style.scrollBehavior = 'auto';   // the page's CSS smooth scrolling would fight the per-frame steps
-    ['wheel', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, stop, { passive: true }));
+    inputs.forEach(([e, fn]) => window.addEventListener(e, fn || stop, { passive: !locked }));
     glide.current = stop;
     raf = requestAnimationFrame(step);
   };
+  const sceneTop = el => el.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(el).scrollMarginTop || 0);
+  const scrollTo = id => { const el = refs.current[id]; if (el) glideTo(sceneTop(el)); };
+
+  // Scene changes (wide screens, where each scene holds in place for a buffer of scrolling): scrolling within a
+  // scene's buffer is untouched. Once you scroll past it into the gap between two scenes, the page takes over and
+  // glides the rest of the way to the next scene (or back to the previous one) with the same bell-shaped ease,
+  // so scenes never lurch past. A trackpad's leftover momentum is soaked up until it stops, so one flick moves
+  // one scene. The title screen keeps its own scroll-linked landing.
+  useEffect(() => {
+    if (!wide) return undefined;
+    let lastY = window.scrollY, busy = false, quietTimer = 0, raf = 0;
+    const absorb = e => {           // after a scene change, swallow wheel input until it pauses for 220ms
+      e.preventDefault();
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(release, 220);
+    };
+    const release = () => { busy = false; window.removeEventListener('wheel', absorb); lastY = window.scrollY; };
+    const check = () => {
+      raf = 0;
+      const y = window.scrollY, dir = Math.sign(y - lastY);
+      lastY = y;
+      if (busy || glide.current || !dir || reduced()) return;
+      const vh = window.innerHeight;
+      for (let k = 0; k < SCENES.length - 1; k++) {
+        const a = refs.current[SCENES[k].id], b = refs.current[SCENES[k + 1].id];
+        if (!a || !b) continue;
+        // a's buffer ends once its bottom reaches the bottom of the window; b's starts once its top meets the header.
+        const restEnd = a.getBoundingClientRect().top + y + a.offsetHeight - vh, restStart = sceneTop(b);
+        if (y > restEnd + 2 && y < restStart - 2) {
+          busy = true;
+          window.addEventListener('wheel', absorb, { passive: false });
+          glideTo(dir > 0 ? restStart : restEnd, { locked: true,
+            onDone: () => { clearTimeout(quietTimer); quietTimer = setTimeout(release, 220); } });
+          return;
+        }
+      }
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(quietTimer);
+      window.removeEventListener('scroll', onScroll); window.removeEventListener('wheel', absorb);
+    };
+  }, [wide]);
+
   // Title screen: the big wordmark glides and shrinks into the header's top-left corner as you scroll down to the
   // first scene, and locks into place exactly over the header's own "IBM Turbonomic". At that moment the header's name
   // takes over (same place, same size, so the handover can't be seen) and stays shown from then on. The wordmark is
