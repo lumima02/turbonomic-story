@@ -14,6 +14,22 @@ const byId = id => SCENES.find(s => s.id === id);
 
 const HEADER = 48;
 
+// Scroll-linked motion runs as scroll-driven CSS animations where the browser supports them (Safari 26+, Chrome,
+// Edge): the browser moves them in step with its own scrolling, so they can't lag a frame behind and shake. The
+// curves are worked out in JavaScript only when the layout changes, written as keyframes over pixel scroll ranges.
+// Browsers without them fall back to updating the same curves from a scroll listener.
+const SCROLL_FX = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()') && CSS.supports('animation-range: 0px 1px');
+const setFx = (id, css) => {
+  let el = document.getElementById(id);
+  if (!el) { el = Object.assign(document.createElement('style'), { id }); document.head.appendChild(el); }
+  el.textContent = css;
+};
+// Keyframes sampled from a function of progress (0 → 1); between samples the browser interpolates linearly.
+const keyframes = (name, steps, at) =>
+  `@keyframes ${name} { ${Array.from({ length: steps + 1 }, (_, k) => `${(k / steps * 100).toFixed(3)}% { ${at(k / steps)} }`).join(' ')} }`;
+const scrollAnim = (selector, name, from, to, fill = 'both') =>
+  `${selector} { animation: ${name} auto linear ${fill}; animation-timeline: scroll(root); animation-range: ${from.toFixed(1)}px ${to.toFixed(1)}px; }`;
+
 export default function App() {
   const [active, setActive] = useState(SCENES[0].id);
   // Wide screens show one pinned stage beside the story; narrower ones show a stage inside each scene. Only the set
@@ -226,22 +242,40 @@ export default function App() {
         if (to - from > 4) gaps.push([from, to]);
       }
     };
+    const nudge = (L, u) => `transform: translate3d(0, ${((u - ease(u)) * L).toFixed(2)}px, 0);`;
+    const write = () => {
+      if (!SCROLL_FX) return;
+      if (reduced() || !gaps.length) { setFx('fx-gaps', ''); return; }
+      // One animation per gap. Each starts a little early and ends a little late, holding at zero inside the
+      // neighbouring buffers, so it is already running when the curve begins (a browser can take a frame to start
+      // an animation, which would show as a hitch at the start of the move).
+      const lead = Math.min(200, window.innerHeight / 4);
+      setFx('fx-gaps', gaps.map(([from, to], k) => {
+        const a = from - lead, span = to - from + 2 * lead, pct = y => ((y - a) / span * 100).toFixed(4) + '%';
+        const curve = Array.from({ length: 49 }, (_, i) => `${pct(from + (to - from) * i / 48)} { ${nudge(to - from, i / 48)} }`);
+        return `@keyframes fx-gap-${k} { 0% { ${nudge(1, 0)} } ${curve.join(' ')} 100% { ${nudge(1, 0)} } }`;
+      }).join('\n') + `
+.story__copy { animation-name: ${gaps.map((_, k) => `fx-gap-${k}`).join(', ')}; animation-duration: auto; animation-timing-function: linear;
+  animation-fill-mode: none; animation-timeline: scroll(root);
+  animation-range: ${gaps.map(([from, to]) => `${(from - lead).toFixed(1)}px ${(to + lead).toFixed(1)}px`).join(', ')}; }`);
+    };
     const paint = () => {
       raf = 0;
+      if (SCROLL_FX) return;
       const y = window.scrollY, gap = !reduced() && gaps.find(([from, to]) => y > from && y < to);
       if (!gap) { column.style.transform = ''; return; }
       const [from, to] = gap, L = to - from, u = (y - from) / L;
       column.style.transform = `translate3d(0, ${((u - ease(u)) * L).toFixed(2)}px, 0)`;
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const refresh = () => { measure(); paint(); };
+    const refresh = () => { measure(); write(); paint(); };
     refresh();
     const ro = new ResizeObserver(refresh);
     Object.values(refs.current).forEach(el => el && ro.observe(el));
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', refresh);
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); column.style.transform = '';
+      cancelAnimationFrame(raf); ro.disconnect(); column.style.transform = ''; setFx('fx-gaps', '');
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
     };
   }, [wide]);
@@ -276,22 +310,46 @@ export default function App() {
       geo = { x: r.left, cy: top + r.height / 2, tx: t.left, tcy: t.top - slide + t.height / 2, scale: nfs / fs, subTop, halfH: r.height / 2,
         dist: Math.max(300, mark.closest('.title').offsetHeight * 1.25) };   // a little past the first scene's arrival, for a long, slow landing
     };
+    // Everything at scroll progress p (0 = top of the page, 1 = landed on the header's name).
+    const at = p => {
+      const w = settle(p), s = Math.pow(geo.scale, w);
+      // The subtitle fades as you scroll, and faster still if it comes within 32px of the wordmark, so they never touch.
+      const markBottom = geo.cy + (geo.tcy - geo.cy) * w + geo.halfH * s;
+      return {
+        transform: `translate(${((geo.tx - geo.x) * w).toFixed(2)}px, ${((geo.tcy - geo.cy) * w).toFixed(2)}px) scale(${s.toFixed(5)})`,
+        landed: p >= 1,
+        fade: Math.min(clamp01(1 - p * 4), clamp01((geo.subTop - p * geo.dist - markBottom) / 32))
+      };
+    };
+    const write = () => {
+      if (!SCROLL_FX || !geo) return;
+      [mark, sub, cue, name].forEach(el => el && (el.style.transform = el.style.opacity = ''));
+      name.classList.remove('is-covered');
+      // The handover happens in the last sliver of the range, where the wordmark already sits on the header's name.
+      setFx('fx-title', [
+        keyframes('fx-title-mark', 80, p => { const v = at(p); return `transform: ${v.transform}; opacity: ${p < 1 ? 1 : 0};`; }),
+        keyframes('fx-title-name', 80, p => `opacity: ${p < 1 ? 0 : 1};`),
+        keyframes('fx-title-fade', 80, p => `opacity: ${at(p).fade.toFixed(3)};`),
+        scrollAnim('.title__mark', 'fx-title-mark', 0, geo.dist),
+        scrollAnim('.cds--header__name', 'fx-title-name', 0, geo.dist),
+        scrollAnim('.title__sub', 'fx-title-fade', 0, geo.dist),
+        scrollAnim('.title__cue svg', 'fx-title-fade', 0, geo.dist)
+      ].join('\n'));
+    };
     const paint = () => {
       raf = 0; if (!geo) return;
-      const p = clamp01(window.scrollY / geo.dist), w = settle(p);
-      mark.style.transform = `translate(${(geo.tx - geo.x) * w}px, ${(geo.tcy - geo.cy) * w}px) scale(${Math.pow(geo.scale, w)})`;
-      const landed = p >= 1;
-      mark.style.opacity = landed ? '0' : '';
-      name.classList.toggle('is-covered', !landed);
-      // The subtitle fades as you scroll, and faster still if it comes within 32px of the wordmark, so they never touch.
-      const s = Math.pow(geo.scale, w), markBottom = geo.cy + (geo.tcy - geo.cy) * w + geo.halfH * s;
-      const fade = String(Math.min(clamp01(1 - p * 4), clamp01((geo.subTop - window.scrollY - markBottom) / 32)));
-      if (sub) sub.style.opacity = fade;
-      if (cue) cue.style.opacity = fade;
+      const p = clamp01(window.scrollY / geo.dist);
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
+      if (SCROLL_FX) return;
+      const v = at(p);
+      mark.style.transform = v.transform;
+      mark.style.opacity = v.landed ? '0' : '';
+      name.classList.toggle('is-covered', !v.landed);
+      if (sub) sub.style.opacity = String(v.fade);
+      if (cue) cue.style.opacity = String(v.fade);
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const refresh = () => { measure(); paint(); };
+    const refresh = () => { measure(); write(); paint(); };
     refresh();
     document.fonts?.ready.then(refresh);
     const header = name.closest('.cds--header');
@@ -304,7 +362,7 @@ export default function App() {
     window.addEventListener('pageshow', refresh);
     const late = [setTimeout(refresh, 250), setTimeout(refresh, 1000)];
     return () => {
-      cancelAnimationFrame(raf); name.classList.remove('is-covered'); late.forEach(clearTimeout);
+      cancelAnimationFrame(raf); name.classList.remove('is-covered'); late.forEach(clearTimeout); setFx('fx-title', '');
       header?.removeEventListener('animationend', refresh);
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
       window.removeEventListener('load', refresh); window.removeEventListener('pageshow', refresh);
