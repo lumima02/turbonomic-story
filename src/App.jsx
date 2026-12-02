@@ -351,17 +351,17 @@ export default function App() {
         fade: Math.min(clamp01(1 - p * 4), clamp01((geo.subTop - p * geo.dist - markBottom) / 32))
       };
     };
+    // Self-check: once you've scrolled a little, confirm the browser is really applying the wordmark's scroll
+    // animation (its size should be shrinking). If not, drop the animations and drive everything from here instead.
+    let viaCss = SCROLL_FX, checked = false;
     const write = () => {
-      if (!SCROLL_FX || !geo) return;
+      if (!viaCss || !geo) return;
       [mark, sub, cue, name].forEach(el => el && (el.style.transform = el.style.opacity = ''));
-      name.classList.remove('is-covered');
-      // The handover happens in the last sliver of the range, where the wordmark already sits on the header's name.
+      // The wordmark fades in the last sliver of its range, where it already sits exactly on the header's name.
       setFx('fx-title', [
         keyframes('fx-title-mark', 80, p => { const v = at(p); return `transform: ${v.transform}; opacity: ${p < 1 ? 1 : 0};`; }),
-        keyframes('fx-title-name', 80, p => `opacity: ${p < 1 ? 0 : 1};`),
         keyframes('fx-title-fade', 80, p => `opacity: ${at(p).fade.toFixed(3)};`),
         scrollAnim('.title__mark', 'fx-title-mark', 0, geo.dist),
-        scrollAnim('.cds--header__name', 'fx-title-name', 0, geo.dist),
         scrollAnim('.title__sub', 'fx-title-fade', 0, geo.dist),
         scrollAnim('.title__cue svg', 'fx-title-fade', 0, geo.dist),
         scrollAnim('.title__eyebrow', 'fx-title-fade', 0, geo.dist),
@@ -373,11 +373,19 @@ export default function App() {
       raf = 0; if (!geo) return;
       const p = clamp01(window.scrollY / geo.dist);
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
-      if (SCROLL_FX) return;
+      // The header's own name is shown or hidden here, never by an animation, so it's there once the title has
+      // landed even in a browser where the scroll animations misbehave. It appears just before the wordmark fades,
+      // while the two sit exactly on top of each other, so the handover can't be seen.
+      name.classList.toggle('is-covered', p < 0.98);
+      if (viaCss && !checked && p > 0.1 && p < 0.9) {
+        checked = true;
+        const shown = new DOMMatrix(getComputedStyle(mark).transform).a, expected = Math.pow(geo.scale, settle(p));
+        if (Math.abs(shown - expected) > 0.15) { viaCss = false; setFx('fx-title', ''); }
+      }
+      if (viaCss) return;
       const v = at(p);
       mark.style.transform = v.transform;
       mark.style.opacity = v.landed ? '0' : '';
-      name.classList.toggle('is-covered', !v.landed);
       if (sub) sub.style.opacity = String(v.fade);
       if (cue) cue.style.opacity = String(v.fade);
       if (titleEyebrowRef.current) titleEyebrowRef.current.style.opacity = String(v.fade);
