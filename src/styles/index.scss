@@ -507,12 +507,12 @@ body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue g
 .title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(32rem, 30vw); pointer-events: none; }
 .title__field { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.85; }
 @include bp.breakpoint-down(md) { .title__field-wrap { display: none; } }
-.tf-plate { fill: theme.$layer-01; stroke: theme.$border-subtle-01; stroke-width: 1; }
+.tf-plate { fill: theme.$layer-01; stroke: theme.$border-strong; stroke-width: 1; }   // as the stage's plate
 .tf-top { fill: var(--block-teal-top); } .tf-left { fill: var(--block-teal-left); } .tf-right { fill: var(--block-teal-right); }
 // A drifting block: congested (red, squeezed) or oversized (yellow, swollen), then rebalanced to healthy teal, on a loop.
 .tf-block--red { --from-top: var(--block-red-top); --from-left: var(--block-red-left); --from-right: var(--block-red-right); --from-scale: 0.84; }
 .tf-block--yellow { --from-top: var(--block-yellow-top); --from-left: var(--block-yellow-left); --from-right: var(--block-yellow-right); --from-scale: 1.16; }
-.tf-block--red, .tf-block--yellow { transform-box: fill-box; transform-origin: 50% 100%; animation: tf-scale 9s $ease infinite both; }
+.tf-block--red, .tf-block--yellow { transform-box: fill-box; transform-origin: 50% 75%;   /* footprint center (H + D of H + 2D down), where the stage scales its blocks */ animation: tf-scale 9s $ease infinite both; }
 .tf-block--red polygon, .tf-block--yellow polygon { animation: 9s $ease infinite both; }
 .tf-block--red .tf-top, .tf-block--yellow .tf-top { animation-name: tf-top; }
 .tf-block--red .tf-left, .tf-block--yellow .tf-left { animation-name: tf-left; }
