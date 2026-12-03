@@ -1,6 +1,6 @@
 import React from 'react';
 
-// The title screen's backdrop: a field of the story's isometric blocks. A few drift out of balance (red: congested,
+// The title screen's backdrop: a full 4 × 4 field of the story's isometric blocks. A few drift out of balance (red: congested,
 // yellow: oversized) and settle back to healthy teal, over and over, which is Turbonomic's job in five seconds.
 // Pure CSS animation (index.scss); it pauses once the story starts and stays still for reduced motion.
 
@@ -9,7 +9,6 @@ const GAP = 0.82;          // blocks fill 82% of their cell, leaving a gutter
 const N = 4;               // 4 × 4 grid
 // Blocks that drift out of balance: [row, column, state, delay in seconds]. The rest stay healthy.
 const DRIFT = { '0,1': ['red', 0], '1,3': ['yellow', 1.4], '2,0': ['yellow', 2.6], '3,2': ['red', 3.8], '1,1': ['red', 5] };
-const MISSING = new Set(['0,3', '3,0']);   // the left and right corners are open, mirror images, so the cluster stays centered
 
 const iso = (i, j) => [(j - i) * A, (i + j) * A / 2];
 
@@ -19,7 +18,7 @@ export default function TitleField({ paused }) {
   for (let s = 0; s <= 2 * (N - 1); s++) {           // back to front, so nearer blocks overlap farther ones
     for (let i = 0; i < N; i++) {
       const j = s - i;
-      if (j < 0 || j >= N || MISSING.has(`${i},${j}`)) continue;
+      if (j < 0 || j >= N) continue;
       const [cx, cy] = iso(i, j), top = cy - h;
       const d = DRIFT[`${i},${j}`];
       const faces = {
