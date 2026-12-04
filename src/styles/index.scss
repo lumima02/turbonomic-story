@@ -504,7 +504,7 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue glint on white, never a white gap
 
 // Blocks field: the open lower right of the title screen, clear of the text, like the art on ibm.com heroes.
-.title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(32rem, 30vw); pointer-events: none; }
+.title__field-wrap { position: absolute; right: 3%; bottom: 3%; width: min(26rem, 24vw); pointer-events: none; }
 .title__field { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.85; }
 @include bp.breakpoint-down(md) { .title__field-wrap { display: none; } }
 .tf-plate { fill: theme.$layer-01; stroke: theme.$border-strong; stroke-width: 1; }   // as the stage's plate
