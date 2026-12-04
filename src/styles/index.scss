@@ -495,6 +495,13 @@ $ease-entrance: cubic-bezier(0, 0, 0.3, 1);
 .title__prefix { font-weight: 400; }
 // Until the wordmark has landed on it, the header's name is hidden (its link still works); then it takes over.
 .cds--header__name.is-covered { color: transparent; }
+// Pinned after landing (see App.jsx): the wordmark stays hidden, so the header's name shows, whatever the scroll says.
+.title__mark.is-pinned { animation: none !important; opacity: 0 !important; }
+// Released at the top of the page: the big title rises back in with its load reveal while the header's name fades.
+@keyframes word-rise-again { from { transform: translateY(125%); } }
+.title__mark.is-back .title__word { animation: word-rise-again 0.8s $ease-entrance 0ms backwards; }
+.title__mark.is-back .title__word--2 { animation-delay: 110ms; }
+.cds--header__name.is-handing-back { transition: color $moderate $ease; }
 .title__in { display: inline-block; }
 .title__sub { margin-top: calc(var(--t) * 0.28); font-size: max(1.25rem, calc(var(--t) * 0.3)); font-weight: 300; line-height: 1.3; letter-spacing: 0;
   text-wrap: balance; color: theme.$link-primary; }

@@ -317,7 +317,8 @@ export default function App() {
 
   // Title screen: the big wordmark glides and shrinks into the header's top-left corner as you scroll down to the
   // first scene, and locks into place exactly over the header's own "IBM Turbonomic". At that moment the header's name
-  // takes over (same place, same size, so the handover can't be seen) and stays shown from then on. The wordmark is
+  // takes over (same place, same size, so the handover can't be seen) and stays shown from then on; scrolling back up
+  // keeps it pinned there until you reach the very top. The wordmark is
   // fixed (a spacer holds its place) and its path depends only on scroll progress: its left edge travels a straight
   // line to the header name's left edge, setting off at about the speed of the scroll and slowing heavily as it settles; its
   // size shrinks by the same ratio for every bit of scroll.
@@ -359,6 +360,20 @@ export default function App() {
     // Self-check: once you've scrolled a little, confirm the browser is really applying the wordmark's scroll
     // animation (its size should be shrinking). If not, drop the animations and drive everything from here instead.
     let viaCss = SCROLL_FX, checked = false;
+    // Pinned: once the wordmark has landed, scrolling back up leaves it in the header instead of gliding it back out.
+    // It's only released at the very top of the page, where the big title rises back into place (the same masked word
+    // reveal as on load) while the header's name fades; scrolling down from there glides it in again.
+    let lastY = window.scrollY, landed = false, pinned = false, backTimer = 0;
+    const setPinned = on => {
+      if (on === pinned) return;
+      pinned = on;
+      mark.classList.toggle('is-pinned', on);
+      if (!on) {
+        mark.classList.remove('is-back'); void mark.offsetWidth; mark.classList.add('is-back');   // restart the reveal
+        name.classList.add('is-handing-back');
+        clearTimeout(backTimer); backTimer = setTimeout(() => name.classList.remove('is-handing-back'), 600);
+      }
+    };
     const write = () => {
       if (!viaCss || !geo) return;
       [mark, sub, cue, name].forEach(el => el && (el.style.transform = el.style.opacity = ''));
@@ -376,12 +391,16 @@ export default function App() {
     };
     const paint = () => {
       raf = 0; if (!geo) return;
-      const p = clamp01(window.scrollY / geo.dist);
+      const y = window.scrollY, p = clamp01(y / geo.dist), up = y < lastY;
+      lastY = y;
+      if (p >= 1) landed = true;
+      if (y <= 1) { landed = false; setPinned(false); }
+      else if (landed && up && p < 1) setPinned(true);
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
       // The header's own name is shown or hidden here, never by an animation, so it's there once the title has
       // landed even in a browser where the scroll animations misbehave. It appears just before the wordmark fades,
       // while the two sit exactly on top of each other, so the handover can't be seen.
-      name.classList.toggle('is-covered', p < 0.98);
+      name.classList.toggle('is-covered', p < 0.98 && !pinned);
       if (viaCss && !checked && p > 0.1 && p < 0.9) {
         checked = true;
         const shown = new DOMMatrix(getComputedStyle(mark).transform).a, expected = Math.pow(geo.scale, settle(p));
@@ -390,7 +409,7 @@ export default function App() {
       if (viaCss) return;
       const v = at(p);
       mark.style.transform = v.transform;
-      mark.style.opacity = v.landed ? '0' : '';
+      mark.style.opacity = v.landed || pinned ? '0' : '';
       if (sub) sub.style.opacity = String(v.fade);
       if (cue) cue.style.opacity = String(v.fade);
       if (titleEyebrowRef.current) titleEyebrowRef.current.style.opacity = String(v.fade);
@@ -411,7 +430,7 @@ export default function App() {
     window.addEventListener('pageshow', refresh);
     const late = [setTimeout(refresh, 250), setTimeout(refresh, 1000)];
     return () => {
-      cancelAnimationFrame(raf); name.classList.remove('is-covered'); late.forEach(clearTimeout); setFx('fx-title', '');
+      cancelAnimationFrame(raf); clearTimeout(backTimer); name.classList.remove('is-covered', 'is-handing-back'); mark.classList.remove('is-pinned', 'is-back'); late.forEach(clearTimeout); setFx('fx-title', '');
       header?.removeEventListener('animationend', refresh);
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', refresh);
       window.removeEventListener('load', refresh); window.removeEventListener('pageshow', refresh);
