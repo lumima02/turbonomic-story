@@ -365,7 +365,7 @@ export function StageSvg({ state, label }) {
                       // scene, blocks go gray at once; only a sweep restarting fades them back front row first.
                       const dark = state.scan && (!plane || !plane.lit[L]);
                       return <Block key={k} i={i} j={j} index={L * 9 + k} state={dark ? { ...b, c: 'gray' } : b}
-                        fillDelay={dark ? (plane ? RESET_DELAY(i, j) : 0) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0} delay={delayFor(L, i, j)}
+                        fillDelay={dark ? (plane ? RESET_DELAY(i, j) : 0) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0 && (n === 0 || scanning)} delay={delayFor(L, i, j)}
                         clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined}
                         pulse={n === (scanning && (state.lift[L] * G + H * b.s) >= plane.h ? 1 : 0)}
                         pushRef={L === 0 ? el => { (live.current.els[k] ||= [])[n] = el; } : undefined} />;

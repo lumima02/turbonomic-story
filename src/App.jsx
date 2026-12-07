@@ -324,6 +324,7 @@ export default function App() {
   // size shrinks by the same ratio for every bit of scroll.
   const titleRef = useRef(null), titleSubRef = useRef(null), cueRef = useRef(null), spacerRef = useRef(null), titleEyebrowRef = useRef(null);
   const [onTitle, setOnTitle] = useState(true);
+  const [fieldOn, setFieldOn] = useState(true);   // the blocks field animates only while it's visible (it has faded out by p = 0.625)
   useLayoutEffect(() => {
     const mark = titleRef.current, sub = titleSubRef.current, cue = cueRef.current, spacer = spacerRef.current;
     const name = document.querySelector('.cds--header__name');
@@ -383,7 +384,7 @@ export default function App() {
         keyframes('fx-title-fade', 80, p => `opacity: ${at(p).fade.toFixed(3)};`),
         scrollAnim('.title__mark', 'fx-title-mark', 0, geo.dist),
         scrollAnim('.title__sub', 'fx-title-fade', 0, geo.dist),
-        scrollAnim('.title__cue svg', 'fx-title-fade', 0, geo.dist),
+        scrollAnim('.title__cue .scroll-cue__chevrons', 'fx-title-fade', 0, geo.dist),
         scrollAnim('.title__eyebrow', 'fx-title-fade', 0, geo.dist),
         keyframes('fx-title-field', 40, p => `opacity: ${clamp01(1 - p * 1.6).toFixed(3)};`),
         scrollAnim('.title__field-wrap', 'fx-title-field', 0, geo.dist)
@@ -397,6 +398,7 @@ export default function App() {
       if (y <= 1) { landed = false; setPinned(false); }
       else if (landed && up && p < 1) setPinned(true);
       setOnTitle(p < 0.9);   // React skips the render when this hasn't changed
+      setFieldOn(p < 0.63);
       // The header's own name is shown or hidden here, never by an animation, so it's there once the title has
       // landed even in a browser where the scroll animations misbehave. It appears just before the wordmark fades,
       // while the two sit exactly on top of each other, so the handover can't be seen.
@@ -501,7 +503,7 @@ export default function App() {
 
       <main id="main" className="story">
         <section className="title" aria-labelledby="title-h">
-          <div className="title__field-wrap"><TitleField paused={!onTitle} /></div>
+          <div className="title__field-wrap"><TitleField paused={!fieldOn} /></div>
           <Grid className="title__grid">
             <Column sm={4} md={8} lg={{ start: 2, end: 16 }} className="title__col">
               <p ref={titleEyebrowRef} className="title__eyebrow"><span className="title__in">{TITLE.eyebrow}</span></p>
@@ -511,10 +513,7 @@ export default function App() {
               </h1>
               <p ref={titleSubRef} className="title__sub"><span className="title__in">{TITLE.subtitle}</span></p>
               <button ref={cueRef} type="button" className="title__cue" aria-label="Start the story" onClick={() => scrollTo(SCENES[0].id)}>
-                <svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true">
-                  <path className="scroll-cue__v" d="M5 5 L14 14 L23 5" />
-                  <path className="scroll-cue__v scroll-cue__v--2" d="M5 16 L14 25 L23 16" />
-                </svg>
+                <span className="scroll-cue__chevrons" aria-hidden="true">{/* one svg per chevron, so each bounces on the compositor */}<svg className="scroll-cue__v" width="28" height="14" viewBox="0 0 28 14"><path d="M5 2 L14 11 L23 2" /></svg><svg className="scroll-cue__v scroll-cue__v--2" width="28" height="14" viewBox="0 0 28 14"><path d="M5 2 L14 11 L23 2" /></svg></span>
               </button>
             </Column>
           </Grid>
@@ -535,10 +534,7 @@ export default function App() {
                       {/* "See how it works" with two stacked chevrons that light in turn; clicking glides to the next scene. */}
                       <button type="button" className="scroll-cue" onClick={() => scrollTo(SCENES[k + 1].id)}>
                         <span className="scroll-cue__label">See how it works</span>
-                        <svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true">
-                          <path className="scroll-cue__v" d="M5 5 L14 14 L23 5" />
-                          <path className="scroll-cue__v scroll-cue__v--2" d="M5 16 L14 25 L23 16" />
-                        </svg>
+                        <span className="scroll-cue__chevrons" aria-hidden="true">{/* one svg per chevron, so each bounces on the compositor */}<svg className="scroll-cue__v" width="28" height="14" viewBox="0 0 28 14"><path d="M5 2 L14 11 L23 2" /></svg><svg className="scroll-cue__v scroll-cue__v--2" width="28" height="14" viewBox="0 0 28 14"><path d="M5 2 L14 11 L23 2" /></svg></span>
                       </button>
                     </div>
                   )}

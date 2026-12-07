@@ -137,8 +137,13 @@ $scene-buffer: 100vh;
 .scroll-cue { display: inline-flex; align-items: center; gap: $spacing-04; margin-left: -$spacing-03; padding: $spacing-03; border: 0; background: none; cursor: pointer;
   @include type.type-style('heading-compact-02'); font-weight: 400; color: theme.$text-primary; transition: color 150ms $ease; }
 .scroll-cue:focus-visible { outline: 2px solid theme.$focus; }
-.scroll-cue svg { display: block; overflow: visible; }
-.scroll-cue__v { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; animation: cue-step 1.6s $ease infinite; }
+// Each chevron is its own small svg: moving and fading whole elements runs on the compositor, where animating paths
+// inside one svg would repaint (and re-lay out) on the main thread every frame, on every scene.
+.scroll-cue__chevrons { display: flex; flex-direction: column; padding: 3px 0 2px; }
+.scroll-cue__v + .scroll-cue__v { margin-top: -3px; }   // the original 11px between chevrons
+.scroll-cue svg, .title__cue svg { display: block; overflow: visible; }
+.scroll-cue__v path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.scroll-cue__v { animation: cue-step 1.6s $ease infinite; }
 .scroll-cue__v--2 { animation-delay: 0.2s; }
 .scroll-cue:hover { color: theme.$link-primary; }
 @keyframes cue-step {
