@@ -104,7 +104,7 @@ export const SCENES = [
     // is executed, Approve once one is, Automate when the toggle is on.
     control: [
       { label: 'Recommend', text: 'Review every action first' },
-      { label: 'Approve', text: 'Route selected changes through ServiceNow for approval.' },
+      { label: 'Approve', text: 'Route selected changes through ServiceNow for approval' },
       { label: 'Automate', text: 'Policies run the ones you trust' }
     ],
     quote: {
