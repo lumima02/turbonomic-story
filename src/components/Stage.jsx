@@ -470,7 +470,7 @@ function Compare({ customer }) {
       <div ref={line} className="compare__track" aria-hidden="true">
         <div className="compare__divider"><span className="compare__handle" /></div>
       </div>
-      <span className="compare__note">Illustration of {who.name}’s published result</span>
+      <span className="compare__note">{RESULTS.illustrationNote}</span>
       <span className="compare__tag compare__tag--before">{who.before}</span>
       <span className="compare__tag compare__tag--after">{who.after}</span>
     </div>

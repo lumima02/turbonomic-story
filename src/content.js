@@ -15,7 +15,7 @@ export const TITLE = {
   eyebrow: 'IBM Software · Application resource management',
   prefix: 'IBM',
   name: 'Turbonomic',
-  subtitle: 'The right resources for every application, automatically.'
+  subtitle: 'Align infrastructure resources with application demand to help maintain performance and control costs.'
 };
 
 // Color key shown just above the blocks in The problem, where the colors are introduced. It leaves with that scene.
@@ -31,9 +31,9 @@ export const LEGEND = {
 export const SCENES = [
   {
     id: 'banking',
-    eyebrow: 'Any industry, any cloud',
+    eyebrow: 'Any industry, across hybrid cloud environments',
     headline: 'Every business runs on applications.',
-    body: 'Checkouts, payments, patient records, production lines: when the app behind them slows down, revenue and trust slip with it. A high-impact outage costs businesses an average of $1.85 million an hour.¹',
+    body: 'Checkouts, payments, patient records, production lines: when the app behind them slows down, revenue and trust slip with it. In New Relic’s 2026 survey, businesses reported that high-impact IT outages cost an average of $1.85 million per hour.¹',
     footnote: '¹ New Relic 2026 Observability Forecast, September 2026',
     footnoteUrl: 'https://newrelic.com/press-release/20260922',
     stageLabel: 'A balanced cluster of healthy infrastructure blocks floating above a base plate.'
@@ -42,7 +42,7 @@ export const SCENES = [
     id: 'problem',
     eyebrow: 'The problem',
     headline: 'Some resources sit idle while others are overwhelmed.',
-    body: 'Infrastructure is sized for peaks like market open, month-end close, and payday, then sits idle the rest of the time. Organizations estimate 29% of their cloud infrastructure spend is wasted.²',
+    body: 'Teams often size infrastructure for peaks such as market open, month-end close and payday. As demand changes, some workloads have more resources than they need while others face constraints. In Flexera’s 2026 survey, respondents estimated that 29% of their cloud infrastructure and platform services spend was wasted.²',
     footnote: '² Flexera 2026 State of the Cloud Report (IaaS and PaaS spend)',
     footnoteUrl: 'https://www.flexera.com/about-us/press-center/flexera-finds-cloud-value-is-rising-while-ai-waste-grows',
     tags: [
@@ -61,7 +61,7 @@ export const SCENES = [
     eyebrow: 'The trade-off',
     headline: 'Without real-time insight, every choice is a trade-off.',
     options: [
-      { name: 'safe', label: 'Play it safe', body: 'Overprovision everything to protect client-facing services. Performance holds, but infrastructure costs keep climbing.', cost: 90, risk: 20,
+      { name: 'safe', label: 'Play it safe', body: 'Teams may allocate extra resources to protect client-facing services during peaks. That buffer can increase costs when demand falls.', cost: 90, risk: 20,
         stageLabel: 'Extra oversized blocks are stacked across the plate.' },
       { name: 'cut', label: 'Cut costs', body: 'Trim capacity to meet budget targets. Costs drop until trading volume spikes and transactions slow down.', cost: 30, risk: 85,
         stageLabel: 'Blocks are removed and most of the remaining ones are congested.' },
@@ -74,8 +74,8 @@ export const SCENES = [
   {
     id: 'visibility',
     eyebrow: 'Full-stack visibility',
-    headline: 'Turbonomic sees the whole picture.',
-    body: 'Think of it as air traffic control for your infrastructure. It maps how every application, from core banking to mobile apps, depends on the infrastructure beneath it. That’s the visibility regulations like the EU’s Digital Operational Resilience Act now expect.',
+    headline: 'See how applications depend on infrastructure.',
+    body: 'Turbonomic maps relationships between applications and the infrastructure that supports them. Teams can use that view to understand where a resource constraint may affect performance and where resources are underused.',
     footnote: 'Supply chain counts are illustrative.',
     supplyChain: [
       { label: 'Business application', count: 12, segs: [['green', 0.75], ['yellow', 0.25]] },
@@ -90,8 +90,8 @@ export const SCENES = [
   {
     id: 'automation',
     eyebrow: 'Intelligent automation',
-    headline: 'Then it acts, safely and automatically.',
-    body: 'Turbonomic doesn’t stop at recommendations. It executes changes within the policies your team sets and keeps an auditable record of every action.',
+    headline: 'Choose which actions to automate.',
+    body: 'Teams can review recommended changes, execute supported actions manually, or automate selected actions within policies they define.',
     actions: [
       { id: 'payments', title: 'Give the payments service more memory', detail: 'Resize up · payments-api-vm · VMem 8 GB → 12 GB', category: 'Performance', done: false, cell: 8,
         why: 'Memory use peaked at 94% during payday volume, and the service started swapping.' },
@@ -104,7 +104,7 @@ export const SCENES = [
     // is executed, Approve once one is, Automate when the toggle is on.
     control: [
       { label: 'Recommend', text: 'Review every action first' },
-      { label: 'Approve', text: 'Run them by hand or via ServiceNow' },
+      { label: 'Approve', text: 'Route selected changes through ServiceNow for approval.' },
       { label: 'Automate', text: 'Policies run the ones you trust' }
     ],
     quote: {
@@ -117,8 +117,8 @@ export const SCENES = [
   {
     id: 'results',
     eyebrow: 'Proven results',
-    headline: 'Applications stay fast. Spending matches what you use.',
-    body: 'Resources follow demand in real time, so performance holds through market open and month-end close, and idle capacity is reclaimed.',
+    headline: 'How customers improved infrastructure efficiency.',
+    body: 'Atruvia retired more than 1,000 physical servers in 18 months, reducing its server footprint by 20% while maintaining availability. Metzler Bank supported 10% growth in virtual machines without buying additional hardware.',
     stats: [
       { value: '20%', label: 'smaller server footprint in 18 months', source: 'Atruvia' },
       { value: '10%', label: 'VM growth absorbed with no new hardware', source: 'Metzler' },
@@ -140,6 +140,7 @@ export const SCENES = [
         stageLabel: 'Metzler, illustrated: after 10% more virtual machines arrive, three of the nine hosts are congested while two sit oversized; rebalanced, the same nine hosts all run healthy, with no new hardware.'
       }
     ],
+    illustrationNote: 'The counts shown here are illustrative. They do not represent actual figures from Atruvia or Metzler.',   // above the before/after blocks
     footnoteNearContent: true,   // sits just under the case study links instead of at the foot of the screen
     footnote: 'Atruvia is the IT provider for Germany’s cooperative banks, serving 91 million bank accounts. Metzler is a Frankfurt-based bank with more than 340 years in financial services.',
     stageLabel: 'A before and after comparison: imbalanced blocks on one side, a fully healthy cluster on the other.'
@@ -147,12 +148,12 @@ export const SCENES = [
   {
     id: 'next-steps',
     eyebrow: 'Next steps',
-    headline: 'See what Turbonomic would find in your environment.',
+    headline: 'See how Turbonomic makes resource recommendations.',
     body: 'Explore a self-guided product tour and watch Turbonomic assure performance and control costs across hybrid infrastructure. No sign-up needed.',
     audiences: [
-      { role: 'IT operations', text: 'Fewer performance incidents to firefight' },
-      { role: 'FinOps and finance', text: 'Spend that tracks real demand' },
-      { role: 'Application owners', text: 'Performance that holds at peak' }
+      { role: 'IT operations', text: 'See which workloads are constrained and what action to take.' },
+      { role: 'FinOps teams', text: 'Identify rightsizing opportunities to review with engineering.' },
+      { role: 'Application owners', text: 'Understand which resource changes can help your application handle peak demand.' }
     ],
     share: {
       label: 'Turbonomic product story',
