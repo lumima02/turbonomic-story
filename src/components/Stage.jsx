@@ -63,13 +63,17 @@ function healthLayer(segs, L) {
 }
 
 export function stageState(sceneId, ctx = {}) {
-  const st = { zoom: 1, ty: 440, layers: [all('teal'), Array(9).fill(hidden), Array(9).fill(hidden)], lift: [0, 0, 0], plates: [1, 0, 0], float: false, scan: false, lines: false };
+  // tips: hover reasons for unhealthy blocks, keyed 'layer-cell' (see blockTips in content.js).
+  const st = { zoom: 1, ty: 440, layers: [all('teal'), Array(9).fill(hidden), Array(9).fill(hidden)], lift: [0, 0, 0], plates: [1, 0, 0], float: false, scan: false, lines: false, tips: {} };
+  const scene = SCENES.find(s => s.id === sceneId);
   switch (sceneId) {
     case 'banking':
     case 'next-steps':
       st.float = true; break;
     case 'problem':
-      st.layers[0] = IMBALANCED; break;
+      st.layers[0] = IMBALANCED;
+      st.tips = { '0-1': scene.tips.idle, '0-3': scene.tips.pressure, ...scene.blockTips };
+      break;
     case 'trade-off':
       if (ctx.option === 'balance') {
         // Turbonomic's option: the default healthy, right-sized cluster.
@@ -80,6 +84,7 @@ export function stageState(sceneId, ctx = {}) {
         st.layers[1] = Array.from({ length: 9 }, (_, k) => ([0, 1, 3, 4].includes(k) ? { c: 'yellow', s: YELLOW_S, o: 1 } : hidden));
         st.lift[1] = 0.9;
       }
+      st.tips = (scene.options.find(o => o.name === (ctx.option || 'safe')) || {}).blockTips || {};
       break;
     case 'visibility':
       st.zoom = 0.6; st.ty = 600; st.scan = true; st.lines = true;
@@ -94,6 +99,11 @@ export function stageState(sceneId, ctx = {}) {
       [1, 6].forEach(k => { base[k] = { c: 'teal', s: 1, o: 1 }; });   // already right-sized earlier
       (ctx.actions || []).forEach(a => { if (a.done) base[a.cell] = { c: 'teal', s: 1, o: 1 }; });
       st.layers[0] = base;
+      // Each unhealthy block is one of the recommended actions; its reason is that action's "why".
+      (ctx.actions || scene.actions).forEach(a => {
+        const b = base[a.cell];
+        if (b.c !== 'teal') st.tips['0-' + a.cell] = `${b.c === 'red' ? 'Congested' : 'Oversized'}: ${/^[A-Z][a-z]/.test(a.why) ? a.why[0].toLowerCase() + a.why.slice(1) : a.why}`.replace(/\.$/, '');
+      });
       break;
     }
     case 'results': {
@@ -108,6 +118,7 @@ export function stageState(sceneId, ctx = {}) {
         // corners, cells 2 and 6, are retired).
         st.layers[0] = ctx.before ? [big, ok, big, ok, big, ok, big, ok, big] : all('teal').map((b, k) => (k === 2 || k === 6 ? hidden : b));
       }
+      if (ctx.before) st.tips = (scene.customers.find(c => c.name === ctx.customer) || scene.customers[0]).blockTips || {};
       break;
     }
     default: break;
@@ -131,11 +142,12 @@ function pushFor(x, y, i, j, ptr) {
   return [(dx / dist) * f * PUSH, (dy / dist) * f * PUSH * 0.5 - f * RISE];
 }
 
-function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, pushRef, clip, pulse = true }) {
+function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, pushRef, clip, pulse = true, hot = false }) {
   const [x, y] = cellXY(i, j, lift + (float ? FLOAT[index % 9] : 0));
   const p = COLORS[state.c];
   return (
-    <g className="block" style={{ transform: `translate(${x}px, ${y}px)`, '--d': delay + 'ms', '--fd': fillDelay + 'ms' }}>
+    <g className={'block' + (hot ? ' is-hot' : '')} style={{ transform: `translate(${x}px, ${y}px)`, '--d': delay + 'ms', '--fd': fillDelay + 'ms' }}>
+      <g className="block__hover">
       <g className="block__push" ref={pushRef}>
       <g className={'block__bob' + (float ? ' is-floating' : '')} style={{ animationDelay: `${-(index % 9) * 0.45}s` }}>
         <g clipPath={clip ? `url(#${clip})` : undefined}>
@@ -153,13 +165,14 @@ function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, 
         )}
       </g>
       </g>
+      </g>
     </g>
   );
 }
 const PULSE_ARC = `M ${-W * 0.6} 0 A ${W * 0.6} ${W * 0.6} 0 0 1 ${W * 0.6} 0`;
 // During the scan the stage re-renders on every frame the plane moves; a block only redraws when something it shows
 // changes. (pushRef is left out: it always registers the same element for the same block.)
-const SAME = ['i', 'j', 'lift', 'float', 'index', 'delay', 'fillDelay', 'clip', 'pulse'];
+const SAME = ['i', 'j', 'lift', 'float', 'index', 'delay', 'fillDelay', 'clip', 'pulse', 'hot'];
 const Block = React.memo(BlockView, (a, b) => SAME.every(k => a[k] === b[k])
   && a.state.c === b.state.c && a.state.s === b.state.s && a.state.o === b.state.o);
 
@@ -221,7 +234,7 @@ function bandRegion(lo, hi, top) {
   return pts([[-BIG, -a], [-W, -a], [0, D - a], [W, -a], [BIG, -a], [BIG, -b], [W, -b], [0, D - b], [-W, -b], [-BIG, -b]]);
 }
 
-export function StageSvg({ state, label }) {
+export function StageSvg({ state, label, hot = null }) {
   const uid = React.useId().replace(/:/g, '');
   const [planes, setPlanes] = React.useState([]);
   const liftKey = state.lift.join(',');
@@ -366,7 +379,7 @@ export function StageSvg({ state, label }) {
                       const dark = state.scan && (!plane || !plane.lit[L]);
                       return <Block key={k} i={i} j={j} index={L * 9 + k} state={dark ? { ...b, c: 'gray' } : b}
                         fillDelay={dark ? (plane ? RESET_DELAY(i, j) : 0) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0 && (n === 0 || scanning)} delay={delayFor(L, i, j)}
-                        clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined}
+                        clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined} hot={hot === `${L}-${k}`}
                         pulse={n === (scanning && (state.lift[L] * G + H * b.s) >= plane.h ? 1 : 0)}
                         pushRef={L === 0 ? el => { (live.current.els[k] ||= [])[n] = el; } : undefined} />;
                     })}
@@ -396,16 +409,72 @@ export function blockPosition(sceneId, cell, ctx) {
   return { left: ((360 + x * st.zoom) / 720) * 100 + '%', top: ((st.ty + top * st.zoom) / 740) * 100 + '%' };
 }
 
+// The block under a point (in the stage SVG's 720 × 740 viewBox), as 'layer-cell', or null. Upper layers and nearer
+// blocks are drawn last, so they are tested first. Each block's outline is its hexagonal silhouette at its size.
+const OUTLINE = [[-W, 0], [0, D], [W, 0], [W, -H], [0, -D - H], [-W, -H]];
+function blockAt(st, px, py) {
+  const rx = (px - 360) / st.zoom, ry = (py - st.ty) / st.zoom;
+  for (let L = 2; L >= 0; L--) {
+    for (let s = 4; s >= 0; s--) for (let j = 2; j >= 0; j--) {
+      const i = s - j, k = j * 3 + i, b = st.layers[L][k];
+      if (i < 0 || i > 2 || !b || b.o <= 0) continue;
+      const [cx, cy] = cellXY(i, j, st.lift[L]);
+      const x = (rx - cx) / b.s, y = (ry - cy) / b.s;
+      const inside = OUTLINE.every(([ax, ay], n) => {
+        const [bx, by] = OUTLINE[(n + 1) % OUTLINE.length];
+        return (bx - ax) * (y - ay) - (by - ay) * (x - ax) <= 0;   // the outline runs clockwise on screen (y points down)
+      });
+      if (inside) return `${L}-${k}`;
+    }
+  }
+  return null;
+}
+// The top corner of block 'layer-cell', as a percentage of the stage box (for its hover reason).
+function blockTop(st, key) {
+  const [L, k] = key.split('-').map(Number);
+  const [x, y] = cellXY(k % 3, Math.floor(k / 3), st.lift[L]);
+  const top = y - (D + H) * st.layers[L][k].s;
+  return { left: ((360 + x * st.zoom) / 720) * 100 + '%', top: ((st.ty + top * st.zoom) / 740) * 100 + '%' };
+}
+
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The same StageSvg element stays mounted across every scene, so blocks always morph from the
 // previous scene. Results adds its before/after overlay on top instead of replacing the stage.
-export default function Stage({ sceneId, ctx, label, render }) {
+// Hovering (or tapping) an unhealthy block lifts it and shows why it is oversized or congested. The pointer is
+// hit-tested against the blocks' outlines on the stage box itself, so it works under scene 6's slider too, where
+// the side of the divider decides whether the "before" or "after" blocks are under it.
+// hotspots: cells ('layer-cell') that already carry an info button; their reason sits above the button, where the
+// button's own tip opens.
+export default function Stage({ sceneId, ctx, label, render, hotspots = [] }) {
+  const box = React.useRef(null), split = React.useRef(0);
+  const [hover, setHover] = React.useState(null);   // { key, side: 'after' | 'before' }
+  const after = stageState(sceneId, { ...ctx, before: false });
+  const results = sceneId === 'results';
+  const before = React.useMemo(() => (results ? stageState('results', { before: true, customer: ctx.customer }) : null), [results, ctx.customer]);
   if (render) return <img key={render} className="stage__render" src={render} alt={label} />;
+  const hasTips = Object.keys(after.tips).length > 0 || (before && Object.keys(before.tips).length > 0);
+  const point = e => {
+    if (!hasTips) return;
+    const r = box.current.getBoundingClientRect();
+    const sc = Math.min(r.width / 720, r.height / 740);
+    const px = (e.clientX - r.left - (r.width - 720 * sc) / 2) / sc, py = (e.clientY - r.top - (r.height - 740 * sc) / 2) / sc;
+    const side = results && ((e.clientX - r.left) / r.width) * 100 < split.current ? 'before' : 'after';
+    const key = blockAt(side === 'before' ? before : after, px, py);
+    setHover(h => (h && h.key === key && h.side === side ? h : key ? { key, side } : null));
+  };
+  const leave = e => { if (e.pointerType !== 'touch') setHover(null); };   // a tap's tip stays until the next tap
+  const st = hover && (hover.side === 'before' ? before : after);
+  const tip = st && st.tips[hover.key];
   return (
-    <div className="stage__scene">
-      <StageSvg state={stageState(sceneId, { ...ctx, before: false })} label={label} />
-      {sceneId === 'results' && <Compare customer={ctx.customer} />}
+    <div ref={box} className={'stage__scene' + (tip ? ' is-pointing' : '')} onPointerMove={point} onPointerDown={point} onPointerLeave={leave}>
+      <StageSvg state={after} label={label} hot={tip && hover.side === 'after' ? hover.key : null} />
+      {results && <Compare customer={ctx.customer} beforeState={before} split={split} hot={tip && hover.side === 'before' ? hover.key : null} />}
+      {tip && (
+        <div key={hover.side + hover.key} className={'block-tip' + (hotspots.includes(hover.key) ? ' block-tip--high' : '')} style={blockTop(st, hover.key)} role="tooltip">
+          <p>{tip.includes(':') ? <><strong>{tip.slice(0, tip.indexOf(':') + 1)}</strong>{tip.slice(tip.indexOf(':') + 1)}</> : tip}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -414,17 +483,17 @@ export default function Stage({ sceneId, ctx, label, render }) {
 // Dragging never re-renders: a rAF loop eases the split toward the pointer and moves only transforms,
 // so the browser slides already-painted layers instead of repainting the artwork every frame.
 const RESULTS = SCENES.find(s => s.id === 'results');
-function Compare({ customer }) {
+function Compare({ customer, beforeState, split, hot }) {
   const who = RESULTS.customers.find(c => c.name === customer) || RESULTS.customers[0];
-  const beforeState = React.useMemo(() => stageState('results', { before: true, customer: who.name }), [who.name]);
   const outer = React.useRef(null), inner = React.useRef(null), line = React.useRef(null);
   const anim = React.useRef({ cur: 0, target: 0, tau: 90, raf: 0, last: 0 });
   const paint = React.useCallback(v => {
     const off = 100 - v;
+    split.current = v;   // the "before" side reaches v% across the stage
     if (outer.current) outer.current.style.transform = `translateX(-${off}%)`;
     if (inner.current) inner.current.style.transform = `translateX(${off}%)`;
     if (line.current) line.current.style.transform = `translateX(-${off}%)`;
-  }, []);
+  }, [split]);
   const glide = React.useCallback((target, tau) => {
     const a = anim.current;
     a.target = target; a.tau = tau;
@@ -462,7 +531,7 @@ function Compare({ customer }) {
     <div className="compare">
       <div ref={outer} className="compare__before" aria-hidden="true">
         <div ref={inner} className="compare__before-inner">
-          <StageSvg state={beforeState} label="" />
+          <StageSvg state={beforeState} label="" hot={hot} />
         </div>
       </div>
       <input className="compare__range" type="range" min="0" max="100" step="0.1" defaultValue={reducedMotion() ? 50 : 0}
