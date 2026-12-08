@@ -132,7 +132,23 @@ $scene-buffer: 100vh;
 .scene__switcher .cds--content-switcher-btn { justify-content: center; }
 .scene__switcher .cds--content-switcher--selected { font-weight: 600; }
 .scene__bars { margin-top: $spacing-07; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: $spacing-07; }
-.scene__bridge { @include stepped-type(type.$fluid-heading-04); font-weight: 300; margin-top: $spacing-09; }
+.scene__bridge { @include stepped-type(type.$fluid-heading-04); font-weight: 300; margin-top: $spacing-09; transition: opacity $slow $ease, transform $slow $ease; }
+.scene__bridge.is-waiting, .scene.is-revealed .scene__inner > .scene__bridge.is-waiting { opacity: 0; transform: translateY($spacing-03); }
+// Trade-off: the third tab waits as a dashed "?" slot the size of a tab (App.jsx). It's faint until the hint, then
+// pulses; when it opens, "Use Turbonomic" grows in where it was.
+.tradeoff { margin-top: $spacing-07; max-width: 30rem; display: flex; }
+.tradeoff .scene__switcher { margin-top: 0; max-width: none; flex: 2 1 0; min-width: 0; }
+.tradeoff.is-open .scene__switcher { flex-grow: 3; }
+.tradeoff__slot { position: relative; flex: 1 1 0; min-width: 0; height: 2.5rem; margin-left: -1px; border: 1px dashed theme.$border-strong; background: none;
+  color: theme.$text-secondary; @include type.type-style('body-compact-01'); opacity: 0.4; transition: opacity $slow $ease, border-color $moderate $ease; }
+.tradeoff.is-hinting .tradeoff__slot { opacity: 1; cursor: pointer; border-color: theme.$border-interactive; color: theme.$text-primary; }
+.tradeoff__slot:hover { background: theme.$layer-hover; }
+.tradeoff__slot:focus-visible { outline: 2px solid theme.$focus; outline-offset: -2px; }
+.tradeoff__slot::after { content: ''; position: absolute; inset: -1px; border: 2px solid theme.$border-interactive; opacity: 0; pointer-events: none; }
+.tradeoff.is-hinting .tradeoff__slot::after { animation: slot-pulse 1.6s $ease infinite; }
+@keyframes slot-pulse { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08, 1.3); } }
+.tradeoff.is-open .tradeoff__new { animation: tab-in 900ms cubic-bezier(0, 0, 0.3, 1) both; }   // entrance easing
+@keyframes tab-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } }
 // Scroll cue in the first scene: "See how it works" beside two stacked chevrons that light top then bottom, on a loop.
 .scroll-cue { display: inline-flex; align-items: center; gap: $spacing-04; margin-left: -$spacing-03; padding: $spacing-03; border: 0; background: none; cursor: pointer;
   @include type.type-style('heading-compact-02'); font-weight: 400; color: theme.$text-primary; transition: color 150ms $ease; }
@@ -572,8 +588,8 @@ body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue g
 // ---------- Reduced motion: keep every scene readable as a still ----------
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .block-tip, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
+  .scene__bridge, .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
+  .block__bob.is-floating, .block-tip, .tradeoff__slot::after, .tradeoff__new, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }

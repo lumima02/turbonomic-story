@@ -14,6 +14,7 @@ const STATUS_ICON = { warning: WarningAltFilled, error: ErrorFilled, success: Ch
 const byId = id => SCENES.find(s => s.id === id);
 
 const HEADER = 48;
+const DWELL_MS = 8000, REVEAL_MS = 3000;   // trade-off: hint after this long in the scene; open the third tab this long after the hint
 
 // Scroll-linked motion runs as scroll-driven CSS animations where the browser supports them (Safari 26+, Chrome,
 // Edge): the browser moves them in step with its own scrolling, so they can't lag a frame behind and shake. The
@@ -49,6 +50,15 @@ export default function App() {
     try { localStorage.setItem('theme', day ? 'day' : 'night'); } catch { /* storage unavailable */ }
   }, [day]);
   const [option, setOption] = useState('safe');
+  // The trade-off holds back its third option, Turbonomic's: a dashed "?" slot waits beside the first two tabs. Once
+  // both have been tried (or after DWELL_MS in the scene), "There's a third option." fades in and the slot pulses;
+  // REVEAL_MS later, or as soon as it's clicked, the slot opens into "Use Turbonomic" and selects it. Scrolling on
+  // past the scene reveals it too, so it's never missed. It all resets once the scene is left upward, off screen.
+  const [tried, setTried] = useState(() => new Set(['safe']));
+  const [hint, setHint] = useState(false);
+  const [third, setThird] = useState(false);
+  const pickOption = name => { setOption(name); setTried(t => new Set(t).add(name)); };
+  const revealThird = (select = true) => { setHint(true); setThird(true); if (select) setOption('balance'); };
   // Results: the customer whose result the stage illustrates, and a count per customer of how many times it has been
   // picked, so picking one replays only its own figures' count-up.
   const [customer, setCustomer] = useState(byId('results').customers[0].name);
@@ -128,6 +138,25 @@ export default function App() {
   useEffect(() => {
     if (!automationShown) resetAutomation();
   }, [automationShown]);
+  const tradeIdx = SCENES.findIndex(s => s.id === 'trade-off');
+  const tradeShown = revealed.has('trade-off');
+  useEffect(() => {
+    if (tradeShown || activeIdx > tradeIdx) return;
+    setTried(new Set(['safe'])); setHint(false); setThird(false); setOption('safe');
+  }, [tradeShown, activeIdx > tradeIdx]);
+  useEffect(() => { if (activeIdx > tradeIdx && !third) revealThird(false); }, [activeIdx > tradeIdx]);
+  useEffect(() => { if (tried.has('safe') && tried.has('cut')) setHint(true); }, [tried]);
+  useEffect(() => {
+    if (!tradeShown || hint) return undefined;
+    const t = setTimeout(() => setHint(true), DWELL_MS);
+    return () => clearTimeout(t);
+  }, [tradeShown, hint]);
+  useEffect(() => {
+    if (!hint || third) return undefined;
+    const t = setTimeout(() => revealThird(active === 'trade-off'), REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [hint, third, active]);
+
   // The reset button is live once anything has changed from the starting state.
   const automationTouched = automate || actions.some((a, n) => a.done !== byId('automation').actions[n].done || a.running);
 
@@ -547,18 +576,27 @@ export default function App() {
 
                   {s.id === 'trade-off' && (() => {
                     const o = s.options.find(x => x.name === option);
+                    const shown = third ? s.options : s.options.slice(0, 2);
+                    const bridge = third ? ('bridge' in o ? o.bridge : s.bridge) : s.bridge;
                     return (
                       <>
                         <p className="scene__body" aria-live="polite">{o.body}</p>
-                        <ContentSwitcher className="scene__switcher" size="md" selectedIndex={s.options.indexOf(o)}
-                          onChange={({ name }) => setOption(name)}>
-                          {s.options.map(x => <Switch key={x.name} name={x.name} text={x.label} />)}
-                        </ContentSwitcher>
+                        <div className={'tradeoff' + (third ? ' is-open' : hint ? ' is-hinting' : '')}>
+                          <ContentSwitcher key={third ? 3 : 2} className="scene__switcher" size="md" selectedIndex={Math.max(0, shown.indexOf(o))}
+                            onChange={({ name }) => pickOption(name)}>
+                            {shown.map((x, n) => <Switch key={x.name} name={x.name} text={x.label} className={n === 2 ? 'tradeoff__new' : undefined} />)}
+                          </ContentSwitcher>
+                          {!third && (
+                            <button type="button" className="tradeoff__slot" onClick={e => { const box = e.currentTarget.parentElement; revealThird(); requestAnimationFrame(() => { const b = box.querySelector('.tradeoff__new'); if (b) b.focus(); }); }} disabled={!hint}
+                              aria-label="Reveal the third option" aria-hidden={hint ? undefined : true} tabIndex={hint ? 0 : -1}>?</button>
+                          )}
+                        </div>
                         <div className={'scene__bars' + (o.name === 'balance' ? ' is-good' : '')}>
                           <ProgressBar className="bar bar--cost" label="Cost" value={revealed.has(s.id) ? o.cost : 0} max={100} />
                           <ProgressBar className="bar bar--risk" label="Risk" value={revealed.has(s.id) ? o.risk : 0} max={100} />
                         </div>
-                        {('bridge' in o ? o.bridge : s.bridge) && <p className="scene__bridge">{'bridge' in o ? o.bridge : s.bridge}</p>}
+                        {/* Before the hint the line keeps its space, hidden, so nothing below jumps when it appears. */}
+                        {bridge && <p className={'scene__bridge' + (third || hint ? '' : ' is-waiting')} aria-hidden={third || hint ? undefined : true}>{bridge}</p>}
                       </>
                     );
                   })()}
