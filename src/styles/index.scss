@@ -408,18 +408,6 @@ $arrow-draw: 480ms;
 .hotspot .cds--toggletip-button:hover { background: var(--hotspot-hover); transform: scale(1.15); box-shadow: 0 0 0 6px var(--halo-hover); }
 .hotspot .cds--toggletip-content p { max-width: 16rem; }
 
-// Block hover reasons (Stage.jsx): a tip like the hotspots' own opens above the hovered block. On a hotspot's block it opens above the button, where the button's tip would, and steps aside
-// while that tip is open.
-.stage__scene.is-pointing, .stage__scene.is-pointing .stage__svg { cursor: help; }
-.block-tip { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - #{$spacing-04})); width: max-content; max-width: 16rem;
-  padding: $spacing-05; background: theme.$background-inverse; color: theme.$text-inverse; @include type.type-style('body-01');
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); pointer-events: none; animation: block-tip-in 110ms $ease both; }
-.block-tip strong { font-weight: 600; }
-.block-tip::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: inherit; }
-.block-tip--high { transform: translate(-50%, calc(-100% - #{$spacing-08} - 2rem - #{$spacing-04})); }
-.stage__canvas:has(.cds--toggletip--open) .block-tip--high { display: none; }
-@keyframes block-tip-in { from { opacity: 0; margin-top: 4px; } }
-
 // Before / after compare
 .compare { position: absolute; inset: 0; }
 // Opaque, so the "after" stage underneath can't show through where a "before" block is smaller than its healthy twin.
@@ -589,7 +577,7 @@ body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue g
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .scene__bridge, .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
-  .block__bob.is-floating, .block-tip, .tradeoff__slot::after, .tradeoff__new, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
+  .block__bob.is-floating, .tradeoff__slot::after, .tradeoff__new, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }
   .scene__bars .cds--progress-bar__bar, .ring__seg, .quote--stage { transition: none !important; }

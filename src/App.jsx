@@ -498,7 +498,7 @@ export default function App() {
     const src = id === 'trade-off' ? s.options.find(o => o.name === option) : id === 'results' ? s.customers.find(c => c.name === customer) : s;
     return (
       <div className="stage__canvas">
-        <Stage sceneId={id} ctx={ctx} label={src.stageLabel} render={src.render} hotspots={withHotspots && id === 'problem' ? ['0-1', '0-3'] : []} />
+        <Stage sceneId={id} ctx={ctx} label={src.stageLabel} render={src.render} />
         {withHotspots && id === 'problem' && (
           <>
             <Hotspot pos={blockPosition('problem', 1)} text={s.tips.idle} align="top" />

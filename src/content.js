@@ -54,13 +54,6 @@ export const SCENES = [
       idle: 'Idle: a reporting server sized for quarter-end, unused most of the month',
       pressure: 'Under pressure: the payments service is running out of memory during payday volume'
     },
-    // Hover reasons for the stage's other unhealthy blocks, keyed 'layer-cell' (cells run back corner to front,
-    // row by row). The two hotspot blocks reuse `tips` above. Text before the first colon shows in bold.
-    blockTips: {
-      '0-5': 'Oversized: a test environment still sized for last year’s migration, using a fraction of its CPU',
-      '0-6': 'Oversized: an overnight settlement server that sits mostly idle through the trading day',
-      '0-8': 'Congested: the mobile banking app runs short of CPU when lunchtime traffic peaks'
-    },
     stageLabel: 'Three blocks are oversized and yellow, two are congested and red, and four are healthy.'
   },
   {
@@ -69,25 +62,9 @@ export const SCENES = [
     headline: 'Without real-time insight, every choice is a trade-off.',
     options: [
       { name: 'safe', label: 'Play it safe', body: 'Teams may allocate extra resources to protect client-facing services during peaks. That buffer can increase costs when demand falls.', cost: 90, risk: 20,
-        stageLabel: 'Extra oversized blocks are stacked across the plate.',
-        blockTips: {   // hypothetical; layer 1 is the stacked extra capacity
-          '0-0': 'Oversized: the payments cluster is sized for payday and averages 20% CPU the rest of the month',
-          '0-2': 'Oversized: the trading platform got double the memory after last year’s slowdown and was never trimmed back',
-          '0-4': 'Oversized: a standby host kept ready for market open sits idle by mid-morning',
-          '0-6': 'Oversized: the reporting database is sized for year-end close, eleven months early',
-          '0-8': 'Oversized: the customer portal still holds capacity reserved for a campaign that ended in spring',
-          '1-0': 'Oversized: an extra host added as a peak-season buffer, running mostly empty',
-          '1-1': 'Oversized: spare capacity bought ahead of growth that hasn’t arrived',
-          '1-3': 'Oversized: a duplicate environment kept for failover tests that run twice a year',
-          '1-4': 'Oversized: headroom added just in case, with no data on whether it’s needed'
-        } },
+        stageLabel: 'Extra oversized blocks are stacked across the plate.' },
       { name: 'cut', label: 'Cut costs', body: 'Trim capacity to meet budget targets. Costs drop until trading volume spikes and transactions slow down.', cost: 30, risk: 85,
-        stageLabel: 'Blocks are removed and most of the remaining ones are congested.',
-        blockTips: {   // hypothetical
-          '0-2': 'Congested: payments now share a host that runs out of memory at payday volume',
-          '0-4': 'Congested: the trading platform queues orders at market open since its CPU was cut',
-          '0-6': 'Congested: online banking slows at month-end with half the hosts it had'
-        } },
+        stageLabel: 'Blocks are removed and most of the remaining ones are congested.' },
       { name: 'balance', label: 'Use Turbonomic', body: 'Match resources to demand in real time. Performance holds through market open and month-end, and idle capacity stops adding to the bill.', cost: 35, risk: 15,
         stageLabel: 'Every block is healthy and right-sized.', bridge: null }   // no closing line: the scroll cue says it
     ],
@@ -154,29 +131,13 @@ export const SCENES = [
         name: 'Atruvia',
         before: 'Before · 9 hosts, 5 oversized',
         after: 'After · 7 hosts, all healthy',
-        stageLabel: 'Atruvia, illustrated: nine hosts, five of them oversized, consolidate to seven healthy hosts, a footprint about 20% smaller.',
-        // Hover reasons for the "before" blocks, drawn from the Atruvia case study (CASE_STUDIES.Atruvia).
-        blockTips: {
-          '0-0': 'Oversized: Atruvia’s optimization was manual and reactive, so spare capacity went unnoticed',
-          '0-2': 'Oversized: capacity like this was consolidated as Atruvia decommissioned over 1,000 physical servers in 18 months',
-          '0-4': 'Oversized: without real-time visibility from containers to physical servers, idle headroom was hard to see',
-          '0-6': 'Oversized: consolidating it helped cut Atruvia’s hardware footprint by 20% without affecting availability',
-          '0-8': 'Oversized: each infrastructure layer was optimized on its own, without the context of the whole estate'
-        }
+        stageLabel: 'Atruvia, illustrated: nine hosts, five of them oversized, consolidate to seven healthy hosts, a footprint about 20% smaller.'
       },
       {
         name: 'Metzler',
         before: 'Before · 10% more VMs, 3 congested, 2 idle',
         after: 'After · Same 9 hosts, all healthy',
-        stageLabel: 'Metzler, illustrated: after 10% more virtual machines arrive, three of the nine hosts are congested while two sit oversized; rebalanced, the same nine hosts all run healthy, with no new hardware.',
-        // Hover reasons for the "before" blocks, drawn from the Metzler case study (CASE_STUDIES.Metzler).
-        blockTips: {
-          '0-1': 'Congested: 10% more virtual machines land on the same hardware, with no new hosts to absorb them',
-          '0-2': 'Oversized: Turbonomic found underutilized virtual machines at Metzler that the team could size down',
-          '0-4': 'Congested: before Turbonomic, Metzler’s team fixed performance issues by hand, on the fly',
-          '0-6': 'Oversized: teams kept asking for more resources, but “more does not always equate to better”',
-          '0-7': 'Congested: load wasn’t rebalanced automatically; Metzler now automates vMotions across clusters to keep performance healthy'
-        }
+        stageLabel: 'Metzler, illustrated: after 10% more virtual machines arrive, three of the nine hosts are congested while two sit oversized; rebalanced, the same nine hosts all run healthy, with no new hardware.'
       }
     ],
     illustrationNote: 'The counts shown here are illustrative. They do not represent actual figures from Atruvia or Metzler.',   // above the before/after blocks
