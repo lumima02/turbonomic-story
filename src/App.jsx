@@ -14,7 +14,7 @@ const STATUS_ICON = { warning: WarningAltFilled, error: ErrorFilled, success: Ch
 const byId = id => SCENES.find(s => s.id === id);
 
 const HEADER = 48;
-const DWELL_MS = 8000, REVEAL_MS = 3000;   // trade-off: hint after this long in the scene; open the third tab this long after the hint
+const DWELL_MS = 8000;   // trade-off: the third-option hint appears after this long in the scene, if both options haven't been tried
 
 // Scroll-linked motion runs as scroll-driven CSS animations where the browser supports them (Safari 26+, Chrome,
 // Edge): the browser moves them in step with its own scrolling, so they can't lag a frame behind and shake. The
@@ -52,8 +52,8 @@ export default function App() {
   const [option, setOption] = useState('safe');
   // The trade-off holds back its third option, Turbonomic's: a dashed "?" slot waits beside the first two tabs. Once
   // both have been tried (or after DWELL_MS in the scene), "There's a third option." fades in and the slot pulses;
-  // REVEAL_MS later, or as soon as it's clicked, the slot opens into "Use Turbonomic" and selects it. Scrolling on
-  // past the scene reveals it too, so it's never missed. It all resets once the scene is left upward, off screen.
+  // it opens into "Use Turbonomic" and selects it only when clicked, never on its own. Scrolling on past the scene
+  // reveals the tab (unselected), so it's never missed. It all resets once the scene is left upward, off screen.
   const [tried, setTried] = useState(() => new Set(['safe']));
   const [hint, setHint] = useState(false);
   const [third, setThird] = useState(false);
@@ -151,11 +151,6 @@ export default function App() {
     const t = setTimeout(() => setHint(true), DWELL_MS);
     return () => clearTimeout(t);
   }, [tradeShown, hint]);
-  useEffect(() => {
-    if (!hint || third) return undefined;
-    const t = setTimeout(() => revealThird(active === 'trade-off'), REVEAL_MS);
-    return () => clearTimeout(t);
-  }, [hint, third, active]);
 
   // The reset button is live once anything has changed from the starting state.
   const automationTouched = automate || actions.some((a, n) => a.done !== byId('automation').actions[n].done || a.running);
