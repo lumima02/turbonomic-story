@@ -392,12 +392,8 @@ $arrow-draw: 480ms;
 .hotspot .cds--toggletip-button:hover { background: var(--hotspot-hover); transform: scale(1.15); box-shadow: 0 0 0 6px var(--halo-hover); }
 .hotspot .cds--toggletip-content p { max-width: 16rem; }
 
-// Block hover reasons (Stage.jsx): the hovered block lifts and brightens a little, and a tip like the hotspots' own
-// opens above it. On a hotspot's block it opens above the button, where the button's tip would, and steps aside
+// Block hover reasons (Stage.jsx): a tip like the hotspots' own opens above the hovered block. On a hotspot's block it opens above the button, where the button's tip would, and steps aside
 // while that tip is open.
-.block__hover { transition: transform 150ms $ease; }
-.block.is-hot .block__hover { transform: translateY(-6px); }
-.block.is-hot .block__body polygon { filter: brightness(1.15); }
 .stage__scene.is-pointing, .stage__scene.is-pointing .stage__svg { cursor: help; }
 .block-tip { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - #{$spacing-04})); width: max-content; max-width: 16rem;
   padding: $spacing-05; background: theme.$background-inverse; color: theme.$text-inverse; @include type.type-style('body-01');
@@ -428,6 +424,7 @@ $arrow-draw: 480ms;
 .compare__tag--before { left: 6%; }
 .compare__note { position: absolute; bottom: 4%; left: 6%; right: 6%; max-width: 32rem; @include type.type-style('helper-text-01'); color: theme.$text-helper; pointer-events: none; animation: fade-in $moderate $ease 500ms both; }
 .compare__tag--after { right: 6%; text-align: right; }
+.compare__word { display: block; @include type.type-style('heading-03'); margin-bottom: $spacing-01; }
 .compare__tag, .compare__track { animation: fade-in $moderate $ease 500ms both; }
 
 // ---------- Progress ----------
@@ -575,7 +572,7 @@ body.cds--white .title__sub .title__in { --shine: #A6C8FF; }   // a light blue g
 // ---------- Reduced motion: keep every scene readable as a still ----------
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .block__hover, .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
+  .stage__canvas, .stage__root, .stage__plate, .stage__lines, .stage__lines line, .stage__scan, .block, .block__body, .block polygon, .progress__step, .progress__marker { transition: none !important; }
   .block__bob.is-floating, .block-tip, .hotspot, .stage__render, .compare__tag, .compare__note, .compare__track, .stage__lines line, .pulse, .pulse path, .scroll-cue__v, .hotspot::before, .hotspot::after, .hotspot .cds--toggletip, .cds--header, .title__in, .title__cue, .title__word, .title__field, .tf-block, .tf-block polygon { animation: none !important; }
   .pulse path { opacity: 0.3; transform: scale(1.1); }
   .pulse path + path { display: none; }

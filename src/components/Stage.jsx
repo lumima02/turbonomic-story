@@ -142,12 +142,11 @@ function pushFor(x, y, i, j, ptr) {
   return [(dx / dist) * f * PUSH, (dy / dist) * f * PUSH * 0.5 - f * RISE];
 }
 
-function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, pushRef, clip, pulse = true, hot = false }) {
+function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, pushRef, clip, pulse = true }) {
   const [x, y] = cellXY(i, j, lift + (float ? FLOAT[index % 9] : 0));
   const p = COLORS[state.c];
   return (
-    <g className={'block' + (hot ? ' is-hot' : '')} style={{ transform: `translate(${x}px, ${y}px)`, '--d': delay + 'ms', '--fd': fillDelay + 'ms' }}>
-      <g className="block__hover">
+    <g className="block" style={{ transform: `translate(${x}px, ${y}px)`, '--d': delay + 'ms', '--fd': fillDelay + 'ms' }}>
       <g className="block__push" ref={pushRef}>
       <g className={'block__bob' + (float ? ' is-floating' : '')} style={{ animationDelay: `${-(index % 9) * 0.45}s` }}>
         <g clipPath={clip ? `url(#${clip})` : undefined}>
@@ -165,14 +164,13 @@ function BlockView({ i, j, state, lift, float, index, delay, fillDelay = delay, 
         )}
       </g>
       </g>
-      </g>
     </g>
   );
 }
 const PULSE_ARC = `M ${-W * 0.6} 0 A ${W * 0.6} ${W * 0.6} 0 0 1 ${W * 0.6} 0`;
 // During the scan the stage re-renders on every frame the plane moves; a block only redraws when something it shows
 // changes. (pushRef is left out: it always registers the same element for the same block.)
-const SAME = ['i', 'j', 'lift', 'float', 'index', 'delay', 'fillDelay', 'clip', 'pulse', 'hot'];
+const SAME = ['i', 'j', 'lift', 'float', 'index', 'delay', 'fillDelay', 'clip', 'pulse'];
 const Block = React.memo(BlockView, (a, b) => SAME.every(k => a[k] === b[k])
   && a.state.c === b.state.c && a.state.s === b.state.s && a.state.o === b.state.o);
 
@@ -234,7 +232,7 @@ function bandRegion(lo, hi, top) {
   return pts([[-BIG, -a], [-W, -a], [0, D - a], [W, -a], [BIG, -a], [BIG, -b], [W, -b], [0, D - b], [-W, -b], [-BIG, -b]]);
 }
 
-export function StageSvg({ state, label, hot = null }) {
+export function StageSvg({ state, label }) {
   const uid = React.useId().replace(/:/g, '');
   const [planes, setPlanes] = React.useState([]);
   const liftKey = state.lift.join(',');
@@ -379,7 +377,7 @@ export function StageSvg({ state, label, hot = null }) {
                       const dark = state.scan && (!plane || !plane.lit[L]);
                       return <Block key={k} i={i} j={j} index={L * 9 + k} state={dark ? { ...b, c: 'gray' } : b}
                         fillDelay={dark ? (plane ? RESET_DELAY(i, j) : 0) : delayFor(L, i, j)} lift={state.lift[L]} float={state.float && L === 0 && (n === 0 || scanning)} delay={delayFor(L, i, j)}
-                        clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined} hot={hot === `${L}-${k}`}
+                        clip={scanning ? `${uid}-${n}-${L}-${k}` : undefined}
                         pulse={n === (scanning && (state.lift[L] * G + H * b.s) >= plane.h ? 1 : 0)}
                         pushRef={L === 0 ? el => { (live.current.els[k] ||= [])[n] = el; } : undefined} />;
                     })}
@@ -441,7 +439,7 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('
 
 // The same StageSvg element stays mounted across every scene, so blocks always morph from the
 // previous scene. Results adds its before/after overlay on top instead of replacing the stage.
-// Hovering (or tapping) an unhealthy block lifts it and shows why it is oversized or congested. The pointer is
+// Hovering (or tapping) an unhealthy block shows why it is oversized or congested. The pointer is
 // hit-tested against the blocks' outlines on the stage box itself, so it works under scene 6's slider too, where
 // the side of the divider decides whether the "before" or "after" blocks are under it.
 // hotspots: cells ('layer-cell') that already carry an info button; their reason sits above the button, where the
@@ -468,8 +466,8 @@ export default function Stage({ sceneId, ctx, label, render, hotspots = [] }) {
   const tip = st && st.tips[hover.key];
   return (
     <div ref={box} className={'stage__scene' + (tip ? ' is-pointing' : '')} onPointerMove={point} onPointerDown={point} onPointerLeave={leave}>
-      <StageSvg state={after} label={label} hot={tip && hover.side === 'after' ? hover.key : null} />
-      {results && <Compare customer={ctx.customer} beforeState={before} split={split} hot={tip && hover.side === 'before' ? hover.key : null} />}
+      <StageSvg state={after} label={label} />
+      {results && <Compare customer={ctx.customer} beforeState={before} split={split} />}
       {tip && (
         <div key={hover.side + hover.key} className={'block-tip' + (hotspots.includes(hover.key) ? ' block-tip--high' : '')} style={blockTop(st, hover.key)} role="tooltip">
           <p>{tip.includes(':') ? <><strong>{tip.slice(0, tip.indexOf(':') + 1)}</strong>{tip.slice(tip.indexOf(':') + 1)}</> : tip}</p>
@@ -483,7 +481,7 @@ export default function Stage({ sceneId, ctx, label, render, hotspots = [] }) {
 // Dragging never re-renders: a rAF loop eases the split toward the pointer and moves only transforms,
 // so the browser slides already-painted layers instead of repainting the artwork every frame.
 const RESULTS = SCENES.find(s => s.id === 'results');
-function Compare({ customer, beforeState, split, hot }) {
+function Compare({ customer, beforeState, split }) {
   const who = RESULTS.customers.find(c => c.name === customer) || RESULTS.customers[0];
   const outer = React.useRef(null), inner = React.useRef(null), line = React.useRef(null);
   const anim = React.useRef({ cur: 0, target: 0, tau: 90, raf: 0, last: 0 });
@@ -531,7 +529,7 @@ function Compare({ customer, beforeState, split, hot }) {
     <div className="compare">
       <div ref={outer} className="compare__before" aria-hidden="true">
         <div ref={inner} className="compare__before-inner">
-          <StageSvg state={beforeState} label="" hot={hot} />
+          <StageSvg state={beforeState} label="" />
         </div>
       </div>
       <input className="compare__range" type="range" min="0" max="100" step="0.1" defaultValue={reducedMotion() ? 50 : 0}
@@ -540,8 +538,15 @@ function Compare({ customer, beforeState, split, hot }) {
         <div className="compare__divider"><span className="compare__handle" /></div>
       </div>
       <span className="compare__note">{RESULTS.illustrationNote}</span>
-      <span className="compare__tag compare__tag--before">{who.before}</span>
-      <span className="compare__tag compare__tag--after">{who.after}</span>
+      {['before', 'after'].map(side => {
+        // "Before · 9 hosts, …": the word gets its own larger line, the counts sit under it.
+        const [word, ...rest] = who[side].split(' · ');
+        return (
+          <span key={side} className={`compare__tag compare__tag--${side}`}>
+            <span className="compare__word">{word}</span>{rest.length > 0 && <span className="cds--visually-hidden">: </span>}{rest.join(' · ')}
+          </span>
+        );
+      })}
     </div>
   );
 }
