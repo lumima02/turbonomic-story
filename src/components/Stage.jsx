@@ -476,7 +476,7 @@ function Compare({ customer }) {
         const [word, ...rest] = who[side].split(' · ');
         return (
           <span key={side} className={`compare__tag compare__tag--${side}`}>
-            <span className="compare__word">{word}</span>{rest.length > 0 && <span className="cds--visually-hidden">: </span>}{rest.join(' · ')}
+            <span className="compare__word">{word}</span>{' '}{rest.join(' · ')}
           </span>
         );
       })}
